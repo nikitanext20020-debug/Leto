@@ -154,7 +154,7 @@ unsafe fn animated(h: HWND) -> bool {
         (&mut enabled as *mut i32).cast(),
         0,
     );
-    enabled != 0 && IsWindowVisible(h) != 0 && IsIconic(h) == 0
+    enabled != 0 && (IsWindowVisible(h) != 0 && IsIconic(h) == 0 || badge::visible())
 }
 fn compose(rise: f32) {
     LAKE.with_borrow_mut(|lake| {
@@ -214,6 +214,7 @@ unsafe extern "system" fn step(h: HWND, _: u32, id: usize, _: u32) {
         null_mut(),
         RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN,
     );
+    badge::redraw_scene();
 }
 
 impl Canvas {
@@ -236,6 +237,32 @@ impl Canvas {
                 src,
                 x,
                 y,
+                SRCCOPY,
+            );
+            SelectObject(src, old);
+            DeleteDC(src);
+        });
+    }
+    // The part of the scene around the sun, reduced to fit a small tile.
+    pub(super) unsafe fn sunrise_tile(&self, w: i32, h: i32) {
+        let (crop_w, crop_h) = (w * 4 / 3, h * 4 / 3);
+        LAKE.with_borrow(|lake| {
+            let Some(lake) = lake else { return };
+            let src = CreateCompatibleDC(self.dc);
+            let old = SelectObject(src, lake.frame);
+            SetStretchBltMode(self.dc, HALFTONE);
+            SetBrushOrgEx(self.dc, 0, 0, null_mut());
+            StretchBlt(
+                self.dc,
+                0,
+                0,
+                px(w),
+                px(h),
+                src,
+                px(SUN_X as i32 - crop_w * 2 / 5),
+                px(30),
+                px(crop_w),
+                px(crop_h),
                 SRCCOPY,
             );
             SelectObject(src, old);

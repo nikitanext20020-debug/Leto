@@ -1,11 +1,8 @@
 use super::Status;
 use super::*;
-use windows_sys::Win32::{
-    Graphics::{Gdi::*, GdiPlus::*},
-    UI::{
-        Input::KeyboardAndMouse::{ReleaseCapture, SetCapture},
-        Shell::*,
-    },
+use windows_sys::Win32::UI::{
+    Input::KeyboardAndMouse::{ReleaseCapture, SetCapture},
+    Shell::*,
 };
 pub(super) const EVENT: u32 = WM_APP + 10;
 fn fit<const N: usize>(dst: &mut [u16; N], s: &str) {
@@ -18,20 +15,8 @@ fn fit<const N: usize>(dst: &mut [u16; N], s: &str) {
     }
     dst[i] = 0
 }
-// Returns (status_label, ARGB color for GDI+ status indicator)
-fn status(s: &State) -> (&'static str, u32) {
-    use super::paint::{GOLD, MINT, SUBTLE};
-    match s.status {
-        Status::Offline => ("Отключено", 0xff00_0000 | SUBTLE),
-        Status::Online => ("Подключено", 0xff00_0000 | MINT),
-        Status::Failed => ("Нет связи", 0xffff_8b78),
-        Status::Checking => ("Проверка…", 0xff00_0000 | GOLD),
-        Status::Limited => ("Медленно", 0xff00_0000 | GOLD),
-        Status::Unverified => ("Без проверки", 0xff00_0000 | SUBTLE),
-    }
-}
 fn label(s: &State) -> String {
-    let (state, _) = status(s);
+    let (state, _) = paint::phase(s.status);
     if s.engine.is_none() {
         return state.into();
     }
@@ -49,20 +34,42 @@ fn label(s: &State) -> String {
 }
 thread_local! {
     static DRAG:std::cell::Cell<Option<(i32,i32,bool)>>=const{std::cell::Cell::new(None)};
-    static DOT:std::cell::Cell<u32>=const{std::cell::Cell::new(0xff9bb5bc)};
-    static WIDGET_BG:std::cell::Cell<HBRUSH>=const{std::cell::Cell::new(null_mut())};
-    static WIDGET_FONT:std::cell::Cell<(i32,HFONT)>=const{std::cell::Cell::new((0,null_mut()))};
-    static WIDGET_LAST:RefCell<(String,u32)>=const{RefCell::new((String::new(),0))};
 }
-pub(super) unsafe fn cleanup_gdi() {
-    let b = WIDGET_BG.replace(null_mut());
-    if !b.is_null() {
-        DeleteObject(b);
+fn badge(s: &State) -> paint::badge::Badge {
+    let (state, _) = paint::phase(s.status);
+    let mut badge = paint::badge::Badge {
+        status: s.status,
+        title: state.into(),
+        note: String::new(),
+        ping: String::new(),
+    };
+    if let Some((_, ms)) = s.health.offer {
+        badge.title = "Есть быстрее".into();
+        badge.ping = format!("{ms} мс");
+        badge.note = "Нажмите, чтобы открыть".into();
+        return badge;
     }
-    let (_, f) = WIDGET_FONT.replace((0, null_mut()));
-    if !f.is_null() {
-        DeleteObject(f);
+    let mut notes: Vec<String> = Vec::new();
+    if s.engine.is_some() {
+        notes.push(
+            s.actual
+                .or(s.selected)
+                .and_then(|i| s.rows.get(i))
+                .map_or("Сервер".into(), |r| r.name.clone()),
+        );
+        if let Some(ms) = s.health.last_ms.filter(|_| s.status != Status::Failed) {
+            badge.ping = format!("{ms} мс");
+        }
     }
+    if let Some(e) = s.entry.as_ref().filter(|_| s.library.entries.len() > 1) {
+        notes.push(e.title());
+    }
+    badge.note = if notes.is_empty() {
+        "Нажмите, чтобы открыть".into()
+    } else {
+        notes.join(" · ")
+    };
+    badge
 }
 unsafe extern "system" fn widget(
     h: HWND,
@@ -75,121 +82,15 @@ unsafe extern "system" fn widget(
     match msg {
         WM_ERASEBKGND => return 1,
         WM_PAINT => {
-            let mut ps = PAINTSTRUCT::default();
-            let win_dc = BeginPaint(h, &mut ps);
-            let mut rect = RECT::default();
-            GetClientRect(h, &mut rect);
-            let (w, ht) = (rect.right, rect.bottom);
-            if w > 0 && ht > 0 {
-                let dc = CreateCompatibleDC(win_dc);
-                let bm = CreateCompatibleBitmap(win_dc, w, ht);
-                let old_bm = SelectObject(dc, bm);
-                let mut bg_brush = WIDGET_BG.get();
-                if bg_brush.is_null() {
-                    bg_brush = CreateSolidBrush(super::paint::rgb(super::paint::PANEL));
-                    WIDGET_BG.set(bg_brush);
-                }
-                FillRect(dc, &rect, bg_brush);
-
-                let mut g = null_mut();
-                if GdipCreateFromHDC(dc, &mut g) == 0 && !g.is_null() {
-                    GdipSetSmoothingMode(g, SmoothingModeAntiAlias);
-                    let mid = ht / 2;
-                    let d = (ht / 7).max(4);
-                    // Subtle outer glow + crisp inner dot
-                    let dot_argb = DOT.get();
-                    let mut glow_brush = null_mut();
-                    if GdipCreateSolidFill((dot_argb & 0x00ff_ffff) | 0x3300_0000, &mut glow_brush)
-                        == 0
-                    {
-                        GdipFillEllipseI(
-                            g,
-                            glow_brush.cast(),
-                            mid - d - 3,
-                            mid - d - 3,
-                            (d + 3) * 2,
-                            (d + 3) * 2,
-                        );
-                        GdipDeleteBrush(glow_brush.cast());
-                    }
-                    let mut dot_brush = null_mut();
-                    if GdipCreateSolidFill(dot_argb, &mut dot_brush) == 0 {
-                        GdipFillEllipseI(g, dot_brush.cast(), mid - d, mid - d, d * 2, d * 2);
-                        GdipDeleteBrush(dot_brush.cast());
-                    }
-                    // Pill border matching main window PANEL_LINE
-                    let mut border_pen = null_mut();
-                    if GdipCreatePen1(
-                        0xff00_0000 | super::paint::PANEL_LINE,
-                        1.4,
-                        UnitPixel,
-                        &mut border_pen,
-                    ) == 0
-                    {
-                        let r = ht / 2 - 1;
-                        let mut path = null_mut();
-                        if GdipCreatePath(FillModeAlternate, &mut path) == 0 {
-                            let dia = (r * 2).max(4);
-                            GdipAddPathArcI(path, 1, 1, dia, dia, 90., 180.);
-                            GdipAddPathArcI(path, (w - dia - 2).max(1), 1, dia, dia, 270., 180.);
-                            GdipClosePathFigure(path);
-                            GdipDrawPath(g, border_pen, path);
-                            GdipDeletePath(path);
-                        }
-                        GdipDeletePen(border_pen);
-                    }
-                    GdipDeleteGraphics(g);
-                }
-
-                let mut data = [0u16; 300];
-                GetWindowTextW(h, data.as_mut_ptr(), 300);
-                let f_height = -(ht * 36 / 100);
-                let (cached_h, mut font) = WIDGET_FONT.get();
-                if font.is_null() || cached_h != f_height {
-                    if !font.is_null() {
-                        DeleteObject(font);
-                    }
-                    font = CreateFontW(
-                        f_height,
-                        0,
-                        0,
-                        0,
-                        600,
-                        0,
-                        0,
-                        0,
-                        1,
-                        0,
-                        0,
-                        5,
-                        0,
-                        w!("Segoe UI Semibold"),
-                    );
-                    WIDGET_FONT.set((f_height, font));
-                }
-                let prev = SelectObject(dc, font);
-                SetBkMode(dc, TRANSPARENT as i32);
-                SetTextColor(dc, super::paint::rgb(super::paint::MILK));
-                let mid = ht / 2;
-                let d = (ht / 7).max(4);
-                let mut text_rect = rect;
-                text_rect.left = mid + 2 * d + 6;
-                text_rect.right -= d * 2;
-                DrawTextW(
-                    dc,
-                    data.as_ptr(),
-                    -1,
-                    &mut text_rect,
-                    DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX | DT_VCENTER,
-                );
-                SelectObject(dc, prev);
-
-                BitBlt(win_dc, 0, 0, w, ht, dc, 0, 0, SRCCOPY);
-                SelectObject(dc, old_bm);
-                DeleteObject(bm);
-                DeleteDC(dc);
-            }
-            EndPaint(h, &ps);
+            paint::badge::paint(h);
+            return 0;
+        }
+        WM_SETCURSOR => {
+            SetCursor(LoadCursorW(null_mut(), IDC_HAND));
+            return 1;
+        }
+        windows_sys::Win32::UI::Controls::WM_MOUSELEAVE => {
+            paint::leave(h);
             return 0;
         }
         WM_LBUTTONDOWN => {
@@ -202,6 +103,7 @@ unsafe extern "system" fn widget(
             return 0;
         }
         WM_MOUSEMOVE => {
+            paint::hover(h);
             if let Some((x, y, moved)) = DRAG.get() {
                 let mut p = POINT::default();
                 GetCursorPos(&mut p);
@@ -299,11 +201,7 @@ impl Ui {
         unsafe {
             let mut work = RECT::default();
             SystemParametersInfoW(SPI_GETWORKAREA, 0, (&mut work as *mut RECT).cast(), 0);
-            let dc = GetDC(self.0);
-            let dpi = GetDeviceCaps(dc, LOGPIXELSY as i32).max(96);
-            ReleaseDC(self.0, dc);
-            let width = (324 * dpi / 96).min(work.right - work.left);
-            let height = 40 * dpi / 96;
+            let (width, height) = paint::badge::size();
             let pos = s.widget_pos.unwrap_or(POINT {
                 x: work.right - width - 18,
                 y: work.bottom - height - 18,
@@ -329,10 +227,7 @@ impl Ui {
                 DestroyWindow(h);
                 return None;
             }
-            let region = CreateRoundRectRgn(0, 0, width + 1, height + 1, height, height);
-            if SetWindowRgn(h, region, 0) == 0 {
-                DeleteObject(region);
-            }
+            paint::badge::attach(h);
             Some(h)
         }
     }
@@ -345,6 +240,7 @@ impl Ui {
                     x: r.left,
                     y: r.top,
                 });
+                paint::badge::detach();
                 DestroyWindow(h);
             }
         }
@@ -361,37 +257,11 @@ impl Ui {
             return;
         }
         if s.widget.is_none() {
-            WIDGET_LAST.replace((String::new(), 0));
             s.widget = self.create_widget(s);
         }
         if let Some(h) = s.widget {
-            let mut text = if let Some(e) = &s.entry {
-                if s.library.entries.len() > 1 {
-                    format!("{} · {}", label(s), e.title())
-                } else {
-                    label(s)
-                }
-            } else {
-                label(s)
-            };
-            if let Some((_, ms)) = s.health.offer {
-                text = format!("Есть быстрее · {ms} мс · открыть Лето")
-            }
-            let dot = status(s).1;
-            DOT.set(dot);
-            let changed = WIDGET_LAST.with_borrow_mut(|prev| {
-                if prev.0 != text || prev.1 != dot {
-                    *prev = (text.clone(), dot);
-                    true
-                } else {
-                    false
-                }
-            });
             unsafe {
-                if changed {
-                    SetWindowTextW(h, wide(&text).as_ptr());
-                    InvalidateRect(h, null(), 0);
-                }
+                paint::badge::show(h, badge(s));
                 ShowWindow(h, SW_SHOWNOACTIVATE);
             }
         }

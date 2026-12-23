@@ -8,6 +8,7 @@ use windows_sys::Win32::{
         Shell::{DefSubclassProc, SetWindowSubclass},
     },
 };
+pub(super) mod badge;
 mod controls;
 mod dashboard;
 mod lake;
@@ -177,6 +178,16 @@ pub fn mode(ui: Ui, mode: Mode) {
         for id in [107, 112, 136] {
             InvalidateRect(GetDlgItem(ui.0, id), null(), 0);
         }
+    }
+}
+pub(super) fn phase(status: Status) -> (&'static str, u32) {
+    match status {
+        Status::Offline => ("Отключено", SUBTLE),
+        Status::Checking => ("Проверяю…", GOLD),
+        Status::Online => ("Подключено", MINT),
+        Status::Limited => ("Медленно", GOLD),
+        Status::Failed => ("Нет связи", 0xff9f8b),
+        Status::Unverified => ("Без проверки", SUBTLE),
     }
 }
 pub fn status(ui: Ui, active: Status) {
@@ -376,7 +387,6 @@ pub unsafe fn cleanup() {
     DeleteObject(PAPER.replace(null_mut()));
     lake::cleanup();
     DeleteObject(FLAGS.replace(null_mut()));
-    super::tray::cleanup_gdi();
 }
 struct Canvas {
     graphics: Cell<*mut GpGraphics>,
@@ -512,17 +522,7 @@ unsafe fn line(g: *mut GpGraphics, x: i32, y: i32, a: i32, b: i32, c: u32, width
     GdipDrawLineI(g, p, x, y, a, b);
     GdipDeletePen(p);
 }
-#[allow(clippy::too_many_arguments)]
-unsafe fn rect(
-    g: *mut GpGraphics,
-    x: i32,
-    y: i32,
-    w: i32,
-    h: i32,
-    r: i32,
-    c: u32,
-    border: Option<u32>,
-) {
+unsafe fn round_path(x: i32, y: i32, w: i32, h: i32, r: i32) -> *mut GpPath {
     let mut path = null_mut();
     GdipCreatePath(FillModeAlternate, &mut path);
     let d = r * 2;
@@ -535,6 +535,20 @@ unsafe fn rect(
         GdipAddPathArcI(path, a, b, d, d, t, 90.);
     }
     GdipClosePathFigure(path);
+    path
+}
+#[allow(clippy::too_many_arguments)]
+unsafe fn rect(
+    g: *mut GpGraphics,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    r: i32,
+    c: u32,
+    border: Option<u32>,
+) {
+    let path = round_path(x, y, w, h, r);
     let mut brush = null_mut();
     GdipCreateSolidFill(0xff000000 | color(c), &mut brush);
     GdipFillPath(g, brush.cast(), path);
@@ -574,6 +588,8 @@ unsafe fn draw(h: HWND, id: usize) {
         c.report(h)
     } else if id == 303 {
         c.subs_page(h)
+    } else if id == badge::ID {
+        c.badge(h)
     } else if id >= 200 || id <= 2 {
         c.modal(h, id)
     } else {
@@ -586,6 +602,28 @@ unsafe fn draw(h: HWND, id: usize) {
     DeleteDC(back);
     EndPaint(h, &ps);
 }
+pub(super) unsafe fn hover(h: HWND) {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+        TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT,
+    };
+    if HOT.get() != h && IsWindowEnabled(h) != 0 {
+        HOT.set(h);
+        let mut t = TRACKMOUSEEVENT {
+            cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32,
+            dwFlags: TME_LEAVE,
+            hwndTrack: h,
+            dwHoverTime: 0,
+        };
+        TrackMouseEvent(&mut t);
+        InvalidateRect(h, null(), 0);
+    }
+}
+pub(super) unsafe fn leave(h: HWND) {
+    if HOT.get() == h {
+        HOT.set(null_mut());
+    }
+    InvalidateRect(h, null(), 0);
+}
 unsafe extern "system" fn draw_control(
     h: HWND,
     m: u32,
@@ -596,27 +634,11 @@ unsafe extern "system" fn draw_control(
 ) -> isize {
     match m {
         WM_MOUSEMOVE => {
-            use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-                TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT,
-            };
-            if HOT.get() != h && IsWindowEnabled(h) != 0 {
-                HOT.set(h);
-                let mut t = TRACKMOUSEEVENT {
-                    cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32,
-                    dwFlags: TME_LEAVE,
-                    hwndTrack: h,
-                    dwHoverTime: 0,
-                };
-                TrackMouseEvent(&mut t);
-                InvalidateRect(h, null(), 0);
-            }
+            hover(h);
             DefSubclassProc(h, m, wp, lp)
         }
         windows_sys::Win32::UI::Controls::WM_MOUSELEAVE => {
-            if HOT.get() == h {
-                HOT.set(null_mut());
-            }
-            InvalidateRect(h, null(), 0);
+            leave(h);
             DefSubclassProc(h, m, wp, lp)
         }
         WM_SETCURSOR

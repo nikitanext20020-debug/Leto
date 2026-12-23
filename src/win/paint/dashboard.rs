@@ -4,14 +4,7 @@ impl Canvas {
     pub(super) unsafe fn page(&self, h: HWND) {
         self.fill(0, 0, SIDE, HEIGHT, PANEL);
         self.scene(0, 0);
-        let (label, tone) = match ACTIVE.get() {
-            Status::Offline => ("Отключено", SUBTLE),
-            Status::Checking => ("Проверяю…", GOLD),
-            Status::Online => ("Подключено", MINT),
-            Status::Limited => ("Медленно", GOLD),
-            Status::Failed => ("Нет связи", 0xff9f8b),
-            Status::Unverified => ("Без проверки", SUBTLE),
-        };
+        let (label, tone) = phase(ACTIVE.get());
         let focused = GetFocus();
         let focus_101 = !focused.is_null() && focused == GetDlgItem(h, 101);
         let focus_116 = !focused.is_null() && focused == GetDlgItem(h, 116);
