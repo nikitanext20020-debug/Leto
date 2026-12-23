@@ -4,7 +4,7 @@ pub(super) const ID: usize = 400;
 const WIDE: i32 = 316;
 const TALL: i32 = 72;
 const TILE: i32 = 100;
-const FADE: i32 = 40;
+const FADE: i32 = 56;
 const ROUND: i32 = 14;
 
 #[derive(Clone, PartialEq)]
@@ -100,6 +100,9 @@ impl Canvas {
                     &mut fade,
                 ) == 0
                 {
+                    let steps = [0., 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1.];
+                    let blend = steps.map(lake::ease);
+                    GdipSetLineBlend(fade, blend.as_ptr(), steps.as_ptr(), steps.len() as i32);
                     GdipFillRectangleI(g, fade.cast(), TILE - FADE, 0, FADE + 1, TALL + 1);
                     GdipDeleteBrush(fade.cast());
                 }

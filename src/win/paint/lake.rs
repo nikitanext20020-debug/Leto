@@ -163,7 +163,7 @@ fn compose(rise: f32) {
         }
     });
 }
-fn ease(t: f32) -> f32 {
+pub(super) fn ease(t: f32) -> f32 {
     t * t * (3. - 2. * t)
 }
 
