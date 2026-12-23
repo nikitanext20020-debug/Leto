@@ -77,6 +77,7 @@ BEGIN
  LTEXT "",135,0,0,40,10
 END
 11 BITMAP "assets/lake.bmp"
+13 BITMAP "assets/lake-sky.bmp"
 12 BITMAP "assets/flags.bmp"
 
 200 DIALOGEX 0,0,380,290
@@ -188,7 +189,7 @@ BEGIN
  DEFPUSHBUTTON "Добавить",IDOK,224,82,88,20
 END
 
-300 DIALOGEX 0,0,226,56
+310 DIALOGEX 0,0,226,56
 STYLE DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION
 CAPTION "Лето · Мои сайты"
 FONT 10, "Segoe UI", 400, 0, 1

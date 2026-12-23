@@ -91,7 +91,7 @@ fn checked(ui: Ui, gate: &Gateway) -> bool {
     unsafe {
         DialogBoxParamW(
             GetModuleHandleW(null()),
-            300usize as _,
+            310usize as _,
             ui.0,
             Some(progress),
             (&mut probe as *mut Probe) as isize,

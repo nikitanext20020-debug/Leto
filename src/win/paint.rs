@@ -8,8 +8,10 @@ use windows_sys::Win32::{
         Shell::{DefSubclassProc, SetWindowSubclass},
     },
 };
+pub(super) mod badge;
 mod controls;
 mod dashboard;
+mod lake;
 pub(super) mod modal;
 pub(super) mod report;
 mod rows;
@@ -18,7 +20,7 @@ pub(super) mod subs;
 const INK: u32 = 0x0f1f24;
 const GREEN: u32 = 0x0c8a7b;
 const MUTED: u32 = 0x5c727a;
-const SOFT: u32 = 0x8fa3ab;
+const SOFT: u32 = 0x71868f;
 const EDGE: u32 = 0xdbe5e8;
 const RULE: u32 = 0xe9f0f2;
 const WHITE: u32 = 0xffffff;
@@ -27,6 +29,12 @@ const TINT: u32 = 0xe4f7f4;
 const TINT_EDGE: u32 = 0x9adfd3;
 const AMBER: u32 = 0xa15c07;
 const ERROR: u32 = 0xc24136;
+const ACTION: u32 = 0x0b7d72;
+const ACTION_HOT: u32 = 0x096a61;
+const SUN: u32 = 0xffb454;
+const SUN_HOT: u32 = 0xffc983;
+const SUN_DOWN: u32 = 0xf09c3a;
+const SUN_INK: u32 = 0x241804;
 pub(super) const PANEL: u32 = 0x0d2228;
 const PANEL_DARK: u32 = 0x08171b;
 const PANEL_2: u32 = 0x153139;
@@ -40,13 +48,13 @@ pub(super) const GOLD: u32 = 0xffc470;
 const WIDTH: i32 = 1196;
 const HEIGHT: i32 = 690;
 const SIDE: i32 = 384;
+const SCENE: i32 = 160;
 const ROW: i32 = 62;
 thread_local! {
  static HAS_SOURCE:Cell<bool>=const{Cell::new(false)};
  static HOT: Cell<HWND>=const{Cell::new(null_mut())};
  static FLAGS:Cell<HBITMAP>=const{Cell::new(null_mut())};
  static FONTS:RefCell<std::collections::BTreeMap<(i32,bool),HFONT>>=const{RefCell::new(std::collections::BTreeMap::new())};
- static LAKE:Cell<HBITMAP>=const{Cell::new(null_mut())};
  static DARK:Cell<bool>=const{Cell::new(false)};
  static PAPER:Cell<HBRUSH>=const{Cell::new(null_mut())};
  static SCALE:Cell<f32>=const{Cell::new(1.)};
@@ -71,7 +79,7 @@ fn color(c: u32) -> u32 {
         INK => 0xe6f0f2,
         GREEN => 0x5eead4,
         MUTED => 0x9ab0b8,
-        SOFT => 0x6c848d,
+        SOFT => 0x7d959e,
         EDGE => 0x243b43,
         RULE => 0x192b32,
         WASH => 0x15252b,
@@ -117,9 +125,8 @@ pub(super) unsafe fn apply_scrollbar_theme(h: HWND) {
     }
 }
 pub fn progress(ui: Ui, value: Option<(usize, usize)>) {
-    let next = value.and_then(|(done, total)| {
-        (total > 0).then(|| ((done.min(total)) as u32, total as u32))
-    });
+    let next = value
+        .and_then(|(done, total)| (total > 0).then(|| ((done.min(total)) as u32, total as u32)));
     if PROGRESS.replace(next) != next {
         let strip = RECT {
             left: px(412),
@@ -173,10 +180,24 @@ pub fn mode(ui: Ui, mode: Mode) {
         }
     }
 }
+pub(super) fn phase(status: Status) -> (&'static str, u32) {
+    match status {
+        Status::Offline => ("Отключено", SUBTLE),
+        Status::Checking => ("Проверяю…", GOLD),
+        Status::Online => ("Подключено", MINT),
+        Status::Limited => ("Медленно", GOLD),
+        Status::Failed => ("Нет связи", 0xff9f8b),
+        Status::Unverified => ("Без проверки", SUBTLE),
+    }
+}
 pub fn status(ui: Ui, active: Status) {
     if ACTIVE.replace(active) != active {
         unsafe {
+            lake::status(ui.0, active);
             InvalidateRect(ui.0, null(), 0);
+            for id in [135, 137] {
+                InvalidateRect(GetDlgItem(ui.0, id), null(), 0);
+            }
         }
     }
 }
@@ -262,18 +283,18 @@ pub unsafe fn init(ui: Ui) {
         height,
         0,
     );
-    LAKE.set(dashboard::panorama(h));
+    lake::init(h);
     theme(ui, false);
     let f = font(15, false);
     for (id, x, y, w, hgt) in [
         // Sidebar: connection, mode, subscription, resource meter.
         (137, 244, 13, 116, 35),
-        (135, 120, 14, 122, 33),
-        (109, 24, 151, 336, 40),
-        (119, 24, 196, 253, 66),
-        (128, 277, 196, 42, 66),
-        (133, 319, 196, 41, 66),
-        (110, 24, 277, 336, 52),
+        (135, 262, 128, 98, 30),
+        (109, 24, 165, 336, 38),
+        (119, 24, 208, 253, 66),
+        (128, 277, 208, 42, 66),
+        (133, 319, 208, 41, 66),
+        (110, 24, 285, 336, 52),
         (107, 27, 375, 93, 38),
         (112, 120, 375, 138, 38),
         (136, 258, 375, 99, 38),
@@ -364,9 +385,8 @@ pub unsafe fn cleanup() {
         }
     });
     DeleteObject(PAPER.replace(null_mut()));
-    DeleteObject(LAKE.replace(null_mut()));
+    lake::cleanup();
     DeleteObject(FLAGS.replace(null_mut()));
-    super::tray::cleanup_gdi();
 }
 struct Canvas {
     graphics: Cell<*mut GpGraphics>,
@@ -422,6 +442,14 @@ impl Canvas {
         };
         DrawTextW(self.dc, wide(s).as_ptr(), -1, &mut r, flags | DT_NOPREFIX);
         SelectObject(self.dc, prev);
+    }
+    unsafe fn measure(&self, s: &str, size: i32, bold: bool) -> i32 {
+        let prev = SelectObject(self.dc, font(size, bold));
+        let text: Vec<u16> = s.encode_utf16().collect();
+        let mut area = SIZE::default();
+        GetTextExtentPoint32W(self.dc, text.as_ptr(), text.len() as i32, &mut area);
+        SelectObject(self.dc, prev);
+        (area.cx as f32 / SCALE.get()).ceil() as i32
     }
     unsafe fn shapes(&self, draw: impl FnOnce(*mut GpGraphics)) {
         let mut g = self.graphics.get();
@@ -494,17 +522,7 @@ unsafe fn line(g: *mut GpGraphics, x: i32, y: i32, a: i32, b: i32, c: u32, width
     GdipDrawLineI(g, p, x, y, a, b);
     GdipDeletePen(p);
 }
-#[allow(clippy::too_many_arguments)]
-unsafe fn rect(
-    g: *mut GpGraphics,
-    x: i32,
-    y: i32,
-    w: i32,
-    h: i32,
-    r: i32,
-    c: u32,
-    border: Option<u32>,
-) {
+unsafe fn round_path(x: i32, y: i32, w: i32, h: i32, r: i32) -> *mut GpPath {
     let mut path = null_mut();
     GdipCreatePath(FillModeAlternate, &mut path);
     let d = r * 2;
@@ -517,6 +535,20 @@ unsafe fn rect(
         GdipAddPathArcI(path, a, b, d, d, t, 90.);
     }
     GdipClosePathFigure(path);
+    path
+}
+#[allow(clippy::too_many_arguments)]
+unsafe fn rect(
+    g: *mut GpGraphics,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    r: i32,
+    c: u32,
+    border: Option<u32>,
+) {
+    let path = round_path(x, y, w, h, r);
     let mut brush = null_mut();
     GdipCreateSolidFill(0xff000000 | color(c), &mut brush);
     GdipFillPath(g, brush.cast(), path);
@@ -536,6 +568,13 @@ unsafe fn draw(h: HWND, id: usize) {
     let back = CreateCompatibleDC(dc);
     let bm = CreateCompatibleBitmap(dc, r.right, r.bottom);
     let old = SelectObject(back, bm);
+    IntersectClipRect(
+        back,
+        ps.rcPaint.left,
+        ps.rcPaint.top,
+        ps.rcPaint.right,
+        ps.rcPaint.bottom,
+    );
     FillRect(back, &r, PAPER.get());
     let c = Canvas {
         graphics: Cell::new(null_mut()),
@@ -549,6 +588,8 @@ unsafe fn draw(h: HWND, id: usize) {
         c.report(h)
     } else if id == 303 {
         c.subs_page(h)
+    } else if id == badge::ID {
+        c.badge(h)
     } else if id >= 200 || id <= 2 {
         c.modal(h, id)
     } else {
@@ -561,6 +602,28 @@ unsafe fn draw(h: HWND, id: usize) {
     DeleteDC(back);
     EndPaint(h, &ps);
 }
+pub(super) unsafe fn hover(h: HWND) {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+        TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT,
+    };
+    if HOT.get() != h && IsWindowEnabled(h) != 0 {
+        HOT.set(h);
+        let mut t = TRACKMOUSEEVENT {
+            cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32,
+            dwFlags: TME_LEAVE,
+            hwndTrack: h,
+            dwHoverTime: 0,
+        };
+        TrackMouseEvent(&mut t);
+        InvalidateRect(h, null(), 0);
+    }
+}
+pub(super) unsafe fn leave(h: HWND) {
+    if HOT.get() == h {
+        HOT.set(null_mut());
+    }
+    InvalidateRect(h, null(), 0);
+}
 unsafe extern "system" fn draw_control(
     h: HWND,
     m: u32,
@@ -571,27 +634,11 @@ unsafe extern "system" fn draw_control(
 ) -> isize {
     match m {
         WM_MOUSEMOVE => {
-            use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-                TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT,
-            };
-            if HOT.get() != h && IsWindowEnabled(h) != 0 {
-                HOT.set(h);
-                let mut t = TRACKMOUSEEVENT {
-                    cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32,
-                    dwFlags: TME_LEAVE,
-                    hwndTrack: h,
-                    dwHoverTime: 0,
-                };
-                TrackMouseEvent(&mut t);
-                InvalidateRect(h, null(), 0);
-            }
+            hover(h);
             DefSubclassProc(h, m, wp, lp)
         }
         windows_sys::Win32::UI::Controls::WM_MOUSELEAVE => {
-            if HOT.get() == h {
-                HOT.set(null_mut());
-            }
-            InvalidateRect(h, null(), 0);
+            leave(h);
             DefSubclassProc(h, m, wp, lp)
         }
         WM_SETCURSOR

@@ -47,6 +47,11 @@ impl Canvas {
         if matches!(id, 102..=104 | 107..=114 | 119 | 128 | 131..=139 | 144 | 145) {
             self.fill(0, 0, w + 2, ht + 2, PANEL);
         }
+        if matches!(id, 135 | 137) {
+            let mut at = POINT::default();
+            MapWindowPoints(h, GetParent(h), &mut at, 1);
+            self.scene(at.x, at.y);
+        }
         match id {
             137 => {
                 if hot || focus {
@@ -55,15 +60,14 @@ impl Canvas {
                 self.shapes(|g| {
                     for (dy, dx) in [(-6, 13), (0, 7), (6, 15)] {
                         line(g, 5, mid + dy, 22, mid + dy, light, 1.4);
-                        rect(g, dx, mid + dy - 2, 4, 4, 2, PANEL, Some(light));
+                        rect(g, dx, mid + dy - 2, 4, 4, 2, light, Some(light));
                     }
                 });
                 self.text(&s, 31, 0, w - 32, ht, 14, true, light, 0);
             }
             135 => {
                 if !s.is_empty() {
-                    self.shapes(|g| rect(g, 13, 3, w - 26, ht - 6, 13, PANEL_2, None));
-                    self.text(&s, 0, 0, w, ht, 14, true, MINT, DT_CENTER);
+                    self.text(&s, 0, 0, w, ht, 15, true, SUBTLE, DT_RIGHT);
                 }
             }
             109 => self.text(&s, 0, 0, w, ht, 14, false, SUBTLE, DT_WORDBREAK),
@@ -82,7 +86,16 @@ impl Canvas {
                 self.shapes(|g| {
                     rect(g, offset, 0, 335, 65, 13, card_bg, Some(card_border));
                     if id != 119 && (hot || focus) {
-                        rect(g, 4, 15, w - 9, ht - 30, 9, PANEL_HOVER, focus.then_some(MINT));
+                        rect(
+                            g,
+                            4,
+                            15,
+                            w - 9,
+                            ht - 30,
+                            9,
+                            PANEL_HOVER,
+                            focus.then_some(MINT),
+                        );
                     }
                 });
                 match id {
@@ -121,19 +134,19 @@ impl Canvas {
                     (surface, text_col, Some(ring))
                 } else {
                     let surface = if down {
-                        0x2dd4bf
+                        SUN_DOWN
                     } else if hot {
-                        0x8cf4e3
+                        SUN_HOT
                     } else {
-                        MINT
+                        SUN
                     };
-                    (surface, 0x072225, focus.then_some(MILK))
+                    (surface, SUN_INK, focus.then_some(MILK))
                 };
                 self.shapes(|g| {
                     rect(g, 0, 0, w - 1, ht - 1, 12, bg, border);
                     let mut p = null_mut();
                     GdipCreatePen1(0xff000000 | fg, 2., UnitPixel, &mut p);
-                    let x = w / 2 - 64;
+                    let x = (w - self.measure(&s, 18, true)) / 2 - 7;
                     GdipDrawArcI(g, p, x - 9, mid - 9, 18, 18, -60., 300.);
                     GdipDrawLineI(g, p, x, mid - 11, x, mid);
                     GdipDeletePen(p);
@@ -320,24 +333,27 @@ impl Canvas {
             }
             115 | 122 | 123 | 127 | 129 | 130 | 140 | 141 | 143 => {
                 let primary = matches!(id, 123 | 140);
+                let test = matches!(id, 115 | 122 | 141);
                 let bg = if !en {
                     WASH
                 } else if primary {
                     if down || hot {
-                        0x0f766e
+                        ACTION_HOT
                     } else {
-                        0x0d9488
+                        ACTION
                     }
                 } else if down {
                     TINT_EDGE
                 } else if on || hot {
                     TINT
+                } else if test {
+                    WASH
                 } else {
                     WHITE
                 };
-                let border = if focus || on || hot {
+                let border = if focus || on {
                     Some(GREEN)
-                } else if primary || !en {
+                } else if primary || test || !en {
                     None
                 } else {
                     Some(EDGE)
@@ -352,28 +368,32 @@ impl Canvas {
                     INK
                 };
                 self.shapes(|g| rect(g, 0, 0, w - 1, ht - 1, 10, bg, border));
-                let pad = match id {
-                    122 => {
-                        self.pulse(10, mid, fg);
-                        22
-                    }
-                    129 => {
-                        self.star(18, mid, on, if on { AMBER } else { fg });
-                        19
-                    }
-                    130 => {
-                        self.shapes(|g| {
-                            let p = pen(fg, 1.4);
-                            GdipDrawEllipseI(g, p, 10, mid - 8, 16, 16);
-                            GdipDrawLineI(g, p, 14, mid, 17, mid + 3);
-                            GdipDrawLineI(g, p, 17, mid + 3, 22, mid - 3);
-                            GdipDeletePen(p);
-                        });
-                        18
-                    }
+                let menu = s.ends_with('▾');
+                let label = s.trim_end_matches('▾').trim_end();
+                let icon = match id {
+                    122 => 27,
+                    129 | 130 => 23,
                     _ => 0,
                 };
-                self.text(&s, pad, 0, w - pad, ht, 14, true, fg, DT_CENTER);
+                let tail = if menu { 16 } else { 0 };
+                let text = self.measure(label, 14, true).min(w - icon - tail - 12);
+                let x = (w - icon - text - tail) / 2;
+                match id {
+                    122 => self.pulse(x, mid, fg),
+                    129 => self.star(x + 8, mid, on, if on { AMBER } else { fg }),
+                    130 => self.shapes(|g| {
+                        let p = pen(fg, 1.4);
+                        GdipDrawEllipseI(g, p, x, mid - 8, 16, 16);
+                        GdipDrawLineI(g, p, x + 4, mid, x + 7, mid + 3);
+                        GdipDrawLineI(g, p, x + 7, mid + 3, x + 12, mid - 3);
+                        GdipDeletePen(p);
+                    }),
+                    _ => (),
+                }
+                self.text(label, x + icon, 0, text + 2, ht, 14, true, fg, 0);
+                if menu {
+                    self.chevron(x + icon + text + 11, mid, true, fg);
+                }
             }
             117 | 118 | 124 | 126 => {
                 let stripe = s.ends_with(['↑', '↓']);

@@ -8,6 +8,7 @@ fn main() {
         "leto.manifest",
         "leto.ico",
         "assets/lake.bmp",
+        "assets/lake-sky.bmp",
         "assets/flags.bmp",
     ] {
         println!("cargo:rerun-if-changed={name}");
