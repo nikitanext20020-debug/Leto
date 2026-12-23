@@ -13,6 +13,8 @@ use windows_sys::Win32::{NetworkManagement::IpHelper::*, Networking::WinSock::*}
 const ICMP_TIMEOUT_MS: u32 = 450;
 const TCP_TIMEOUT_MS: u32 = 650;
 const QUIC_TIMEOUT_MS: u32 = 450;
+/// A lost first packet must not mark a working or distant server as dead.
+const RETRY_TIMEOUT_MS: u32 = 650;
 const SLICE_US: i32 = 45_000;
 use crate::checks::ping::{Method, Options};
 
@@ -621,25 +623,46 @@ fn measure_tcp(
     }
 }
 
-fn measure_icmp(
-    ip: IpAddr,
-    bypass: Option<Bypass>,
+fn sample_echo(
+    mut probe: impl FnMut(u32) -> Option<u32>,
+    timeout: u32,
+    retry: bool,
     cancel: &AtomicBool,
 ) -> Option<(u32, PingStats)> {
-    let t1 = echo_once(ip, ICMP_TIMEOUT_MS, bypass)?;
-    let mut samples = vec![t1];
-    let follow = (t1.saturating_mul(3).saturating_add(140)).clamp(200, ICMP_TIMEOUT_MS);
     let mut sent = 1u8;
+    let first = probe(timeout).or_else(|| {
+        if !retry || cancel.load(Ordering::Relaxed) {
+            return None;
+        }
+        sent += 1;
+        probe(RETRY_TIMEOUT_MS)
+    })?;
+    let mut samples = vec![first];
+    let follow = (first.saturating_mul(3).saturating_add(140)).clamp(220, RETRY_TIMEOUT_MS);
     for _ in 0..2 {
         if cancel.load(Ordering::Relaxed) {
             break;
         }
         sent += 1;
-        if let Some(t) = echo_once(ip, follow, bypass) {
+        if let Some(t) = probe(follow) {
             samples.push(t);
         }
     }
     Some(PingStats::from_samples(&samples, sent))
+}
+
+fn measure_icmp(
+    ip: IpAddr,
+    bypass: Option<Bypass>,
+    retry: bool,
+    cancel: &AtomicBool,
+) -> Option<(u32, PingStats)> {
+    sample_echo(
+        |timeout| echo_once(ip, timeout, bypass),
+        ICMP_TIMEOUT_MS,
+        retry,
+        cancel,
+    )
 }
 
 fn measure_quic(
@@ -648,20 +671,12 @@ fn measure_quic(
     bypass: Option<Bypass>,
     cancel: &AtomicBool,
 ) -> Option<(u32, PingStats)> {
-    let t1 = quic_once(ip, port, QUIC_TIMEOUT_MS, bypass, cancel)?;
-    let mut samples = vec![t1];
-    let follow = (t1.saturating_mul(3).saturating_add(140)).clamp(220, QUIC_TIMEOUT_MS);
-    let mut sent = 1u8;
-    for _ in 0..2 {
-        if cancel.load(Ordering::Relaxed) {
-            break;
-        }
-        sent += 1;
-        if let Some(t) = quic_once(ip, port, follow, bypass, cancel) {
-            samples.push(t);
-        }
-    }
-    Some(PingStats::from_samples(&samples, sent))
+    sample_echo(
+        |timeout| quic_once(ip, port, timeout, bypass, cancel),
+        QUIC_TIMEOUT_MS,
+        true,
+        cancel,
+    )
 }
 
 pub struct Reply {
@@ -784,7 +799,10 @@ pub fn begin(
                 }
                 (Some(addr), ProbeKind::Tcp(port)) => measure_tcp(addr, port, bypass, &cancelled),
                 (Some(addr), ProbeKind::Hysteria2(port)) => {
-                    let icmp = *icmp_once.get_or_init(|| measure_icmp(addr, bypass, &cancelled));
+                    // Servers that drop ICMP go straight to QUIC, which has its own retry.
+                    let retry = port.is_none();
+                    let icmp =
+                        *icmp_once.get_or_init(|| measure_icmp(addr, bypass, retry, &cancelled));
                     if let Some((ms, st)) = icmp {
                         (Delay::Ms(ms), st)
                     } else if let Some(p) = port {
@@ -804,22 +822,23 @@ pub fn begin(
                         (
                             Delay::Failed,
                             PingStats {
-                                sent: 1,
-                                lost: 1,
+                                sent: 2,
+                                lost: 2,
                                 ..Default::default()
                             },
                         )
                     }
                 }
                 (Some(addr), ProbeKind::Icmp) => {
-                    let icmp = *icmp_once.get_or_init(|| measure_icmp(addr, bypass, &cancelled));
+                    let icmp =
+                        *icmp_once.get_or_init(|| measure_icmp(addr, bypass, true, &cancelled));
                     match icmp {
                         Some((ms, st)) => (Delay::Ms(ms), st),
                         None => (
                             Delay::Failed,
                             PingStats {
-                                sent: 1,
-                                lost: 1,
+                                sent: 2,
+                                lost: 2,
                                 ..Default::default()
                             },
                         ),
@@ -946,6 +965,35 @@ mod tests {
         let mut non_vn = vn;
         non_vn[4] = 1;
         assert!(!is_quic_vn_reply(&non_vn, &cid));
+    }
+
+    #[test]
+    fn lost_first_echo_is_retried() {
+        let run = |replies: &[Option<u32>], retry, cancelled| {
+            let mut calls = Vec::new();
+            let result = sample_echo(
+                |timeout| {
+                    calls.push(timeout);
+                    replies.get(calls.len() - 1).copied().flatten()
+                },
+                450,
+                retry,
+                &AtomicBool::new(cancelled),
+            );
+            (result.map(|(ms, st)| (ms, st.sent, st.lost)), calls)
+        };
+        let far = [None, Some(600), Some(610), Some(605)];
+        assert_eq!(
+            run(&far, true, false),
+            (Some((605, 4, 1)), vec![450, 650, 650, 650])
+        );
+        assert_eq!(run(&far, false, false), (None, vec![450]));
+        assert_eq!(run(&far, true, true), (None, vec![450]));
+        assert_eq!(run(&[], true, false), (None, vec![450, 650]));
+        assert_eq!(
+            run(&[Some(20), Some(22), Some(21)], true, false),
+            (Some((21, 3, 0)), vec![450, 220, 220])
+        );
     }
 
     #[test]

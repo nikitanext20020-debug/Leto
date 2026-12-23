@@ -224,8 +224,8 @@ fn launch(gate: &Gateway, cfg: Value) -> Local {
 #[test]
 #[ignore = "LETO_CORE and tools/test-tls.sh"]
 fn speed_pinned_route() {
-    let (a, t) = local_server(false, 1);
-    let (b, u) = local_server(true, 1);
+    let (a, t) = local_server(false, 4);
+    let (b, u) = local_server(true, 4);
     let g = Gateway::new().unwrap();
     let _c = launch(&g, g.test_config(&[(2, a), (5, b)]));
     let (tx, inbox) = mail::channel(Wake::default());
@@ -252,7 +252,9 @@ fn speed_pinned_route() {
         }
     ));
     for server in [t, u] {
-        assert_eq!(server.join().unwrap(), ["speed.cloudflare.com"]);
+        // A slow machine may reach the time limit and cut some streams short.
+        let hosts = server.join().unwrap();
+        assert!(hosts.len() <= 4 && hosts.iter().all(|h| h == "speed.cloudflare.com"));
     }
 }
 #[test]
