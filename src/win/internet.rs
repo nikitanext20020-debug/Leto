@@ -260,7 +260,7 @@ impl Ui {
         s.background = false;
         s.comparing = false;
         if plan == Plan::Speed {
-            self.set(120, &format!("Загрузка до 10 МБ с Cloudflare · {}", r.name));
+            self.set(120, &format!("Загрузка до 40 МБ с Cloudflare · {}", r.name));
         } else {
             self.set(120, &format!("Проверяю «{}» по 3 сайтам…", r.name));
         }
