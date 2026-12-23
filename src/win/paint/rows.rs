@@ -29,6 +29,13 @@ fn tunnel(row: &Row) -> (Outcome, &'static str) {
         (Outcome::Failed, "Две ошибки")
     }
 }
+fn result(value: Outcome) -> String {
+    if value == Outcome::Idle {
+        "—".into()
+    } else {
+        value.label()
+    }
+}
 impl Canvas {
     unsafe fn flag(&self, idx: i32, x: i32, mid: i32) {
         if idx < 0 {
@@ -80,7 +87,7 @@ impl Canvas {
             GdipDeletePath(path);
         });
     }
-    unsafe fn identity(&self, row: &Row, summary: bool) {
+    unsafe fn identity(&self, row: &Row, summary: bool, live: bool) {
         let idx = row.country.index;
         let mid = if summary { 33 } else { ROW / 2 };
         self.flag(idx, 16, mid);
@@ -121,6 +128,10 @@ impl Canvas {
             },
             0,
         );
+        if live {
+            let end = self.measure(title, 16, true).min(w - pad - 22);
+            self.shapes(|g| rect(g, 67 + pad + end, mid - 14, 8, 8, 4, GREEN, None));
+        }
         self.text(
             &subtitle,
             57,
@@ -140,7 +151,7 @@ impl Canvas {
                 return;
             };
             if let Some(r) = s.actual.or(s.selected).and_then(|i| s.rows.get(i)) {
-                self.identity(r, true);
+                self.identity(r, true, false);
                 drawn = true;
             }
         });
@@ -168,6 +179,26 @@ impl Canvas {
             self.text(note, x, 33, w, 19, 12, false, MUTED, DT_CENTER);
         }
     }
+    // Signal bars repeat the latency grade without relying on color alone.
+    unsafe fn latency(&self, x: i32, w: i32, ms: u32, label: &str, note: &str, tone: u32) {
+        let grade = match ms {
+            800.. => 1,
+            500.. => 2,
+            250.. => 3,
+            _ => 4,
+        };
+        let text = self.measure(label, 15, true);
+        let left = x + (w - text - 25) / 2;
+        self.shapes(|g| {
+            for i in 0..4 {
+                let h = 4 + i * 3;
+                let shade = if i < grade { tone } else { EDGE };
+                rect(g, left + i * 5, 27 - h, 3, h, 1, shade, None);
+            }
+        });
+        self.text(label, left + 25, 9, text + 2, 24, 15, true, tone, 0);
+        self.text(note, x, 33, w, 19, 12, false, MUTED, DT_CENTER);
+    }
     pub(super) unsafe fn row(&self, row: &Row, selected: bool, active: bool) {
         let width = (self.width as f32 / SCALE.get()).round() as i32;
         self.shapes(|g| {
@@ -186,39 +217,22 @@ impl Canvas {
                     },
                     None,
                 );
-                rect(
-                    g,
-                    1,
-                    14,
-                    4,
-                    ROW - 28,
-                    2,
-                    if active || ACTIVE.get() == Status::Offline {
-                        GREEN
-                    } else {
-                        MUTED
-                    },
-                    None,
-                );
             } else {
                 line(g, 14, ROW - 1, width - 14, ROW - 1, RULE, 1.);
             }
         });
-        self.identity(row, false);
+        self.identity(row, false, active);
         let (via, provider) = tunnel(row);
         let tone = match via {
             Outcome::Ok(800..) => ERROR,
             Outcome::Ok(500..) => AMBER,
             _ => state_color(via),
         };
-        self.cell(
-            300,
-            125,
-            &via.label(),
-            provider,
-            tone,
-            via.millis().is_some(),
-        );
+        if let Some(ms) = via.millis() {
+            self.latency(300, 125, ms, &via.label(), provider, tone);
+        } else {
+            self.cell(300, 125, &result(via), provider, tone, false);
+        }
         use checks::speed::Speed;
         let (note, color) = match row.speed {
             Speed::Idle => ("", SOFT),
@@ -253,7 +267,7 @@ impl Canvas {
         self.cell(
             580,
             151,
-            &chat.label(),
+            &result(chat),
             if chat_ok { "chatgpt.com" } else { "" },
             state_color(chat),
             chat_ok,

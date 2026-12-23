@@ -240,7 +240,7 @@ unsafe fn app_row(d: &DRAWITEMSTRUCT) {
             18,
             18,
             5,
-            if checked { 0x0d9488 } else { WASH },
+            if checked { ACTION } else { WASH },
             Some(if checked { GREEN } else { SOFT }),
         );
         if checked {
@@ -424,7 +424,7 @@ impl Canvas {
                     );
                 });
                 self.text(
-                    "Одновременно (размер пачки)",
+                    "Маршрутов одновременно",
                     230,
                     429,
                     238,
@@ -434,17 +434,7 @@ impl Canvas {
                     INK,
                     0,
                 );
-                self.text(
-                    "от 1 до 12 маршрутов",
-                    470,
-                    429,
-                    173,
-                    39,
-                    14,
-                    false,
-                    MUTED,
-                    DT_RIGHT,
-                );
+                self.text("от 1 до 12", 470, 429, 173, 39, 14, false, MUTED, DT_RIGHT);
             }
             if tab == 3 {
                 self.text(
@@ -559,7 +549,6 @@ impl Canvas {
                             PANEL_ACTIVE,
                             focus.then_some(MINT),
                         );
-                        rect(g, 4, 11, 3, ht - 22, 1, MINT, None);
                     });
                 } else if hot {
                     self.shapes(|g| rect(g, 0, 0, w - 1, ht - 1, 9, PANEL_2, None));
@@ -588,18 +577,18 @@ impl Canvas {
                 self.text(
                     &s,
                     0,
-                    6,
+                    4,
                     w - 68,
-                    30,
+                    28,
                     17,
                     true,
                     if hot || focus { GREEN } else { INK },
                     0,
                 );
-                self.text(hint(id), 0, 39, w - 56, 37, 14, false, MUTED, DT_WORDBREAK);
+                self.text(hint(id), 0, 32, w - 56, 40, 14, false, MUTED, DT_WORDBREAK);
                 self.shapes(|g| {
                     let fill = if checked {
-                        0x0d9488
+                        ACTION
                     } else if DARK.get() {
                         0x475569
                     } else {
@@ -633,10 +622,12 @@ impl Canvas {
                         ht - 1,
                         10,
                         if primary {
-                            if hot {
-                                0x0f766e
+                            if IsWindowEnabled(h) == 0 {
+                                WASH
+                            } else if hot {
+                                ACTION_HOT
                             } else {
-                                0x0d9488
+                                ACTION
                             }
                         } else if checked || hot {
                             TINT
@@ -652,10 +643,10 @@ impl Canvas {
                         },
                     )
                 });
-                let fg = if primary {
-                    WHITE
-                } else if IsWindowEnabled(h) == 0 {
+                let fg = if IsWindowEnabled(h) == 0 {
                     SOFT
+                } else if primary {
+                    WHITE
                 } else if id == 278 && hot {
                     ERROR
                 } else if checked || hot {
@@ -663,6 +654,16 @@ impl Canvas {
                 } else {
                     INK
                 };
+                if matches!(id, 275 | 276) {
+                    let (x, y) = (w / 2, ht / 2);
+                    let tip = if id == 275 { y - 6 } else { y + 6 };
+                    self.shapes(|g| {
+                        line(g, x, y - 6, x, y + 6, fg, 1.7);
+                        line(g, x - 5, (tip + y) / 2 + (y - tip) / 3, x, tip, fg, 1.7);
+                        line(g, x + 5, (tip + y) / 2 + (y - tip) / 3, x, tip, fg, 1.7);
+                    });
+                    return;
+                }
                 self.text(&s, 0, 0, w, ht, 15, true, fg, DT_CENTER);
             }
         }

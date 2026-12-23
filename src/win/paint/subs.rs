@@ -234,11 +234,8 @@ unsafe fn draw_sub_row(d: &DRAWITEMSTRUCT, ctx: &SubCtx) {
                 58,
                 10,
                 if selected { TINT } else { WASH },
-                selected.then_some(GREEN),
+                None,
             );
-            if is_active {
-                rect(g, 2, 14, 4, 34, 2, GREEN, None);
-            }
         } else {
             line(g, 14, 61, width - 14, 61, RULE, 1.);
         }
