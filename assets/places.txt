@@ -1,0 +1,251 @@
+AD|Андорра|Andorra|AND
+AE|ОАЭ|Дубай|Dubai|Абу Даби|Abu Dhabi|United Arab Emirates|UAE|ARE
+AF|Афганистан|Afghanistan|AFG
+AG|Антигуа и Барбуда|Antigua and Barbuda|ATG
+AI|Ангилья|Anguilla|AIA
+AL|Албания|Albania|ALB
+AM|Армения|Ереван|Yerevan|Armenia|ARM
+AO|Ангола|Angola|AGO
+AQ|Антарктида|Antarctica|ATA
+AR|Аргентина|Argentina|ARG
+AS|Американское Самоа|American Samoa|ASM
+AT|Австрия|Вена|Vienna|Wien|Austria|AUT
+AU|Австралия|Сидней|Sydney|Melbourne|Мельбурн|Australia|AUS
+AW|Аруба|Aruba|ABW
+AX|Аландские острова|Åland Islands|Aland Islands|ALA
+AZ|Азербайджан|Баку|Baku|Azerbaijan|AZE
+BA|Босния и Герцеговина|Bosnia and Herzegovina|BIH
+BB|Барбадос|Barbados|BRB
+BD|Бангладеш|Bangladesh|BGD
+BE|Бельгия|Брюссель|Brussels|Belgium|BEL
+BF|Буркина-Фасо|Burkina Faso|BFA
+BG|Болгария|София|Sofia|Bulgaria|BGR
+BH|Бахрейн|Bahrain|BHR
+BI|Бурунди|Burundi|BDI
+BJ|Бенин|Benin|BEN
+BL|Сен-Бартелеми|Saint Barthélemy|BLM
+BM|Бермуды|Bermuda|BMU
+BN|Бруней|Brunei Darussalam|BRN
+BO|Боливия|Bolivia|BOL
+BQ|Бонэйр, Синт-Эстатиус и Саба|Bonaire, Sint Eustatius and Saba|BES
+BR|Бразилия|Сан Паулу|Sao Paulo|Brazil|BRA
+BS|Багамы|Bahamas|BHS
+BT|Бутан|Bhutan|BTN
+BV|Остров Буве|Bouvet Island|BVT
+BW|Ботсвана|Botswana|BWA
+BY|Беларусь|Минск|Minsk|Белоруссия|Belarus|BLR
+BZ|Белиз|Belize|BLZ
+CA|Канада|Toronto|Торонто|Vancouver|Ванкувер|Монреаль|Montreal|Canada|CAN
+CC|Кокосовые острова|Cocos (Keeling) Islands|CCK
+CD|Демократическая Республика Конго|Democratic Republic of the Congo|Congo|COD
+CF|ЦАР|Central African Republic|CAF
+CG|Республика Конго|Republic of the Congo|Congo|COG
+CH|Швейцария|Zurich|Цюрих|Женева|Geneva|Switzerland|CHE
+CI|Кот-д’Ивуар|Cote d'Ivoire|Côte d'Ivoire|Ivory Coast|CIV
+CK|Острова Кука|Cook Islands|COK
+CL|Чили|Chile|CHL
+CM|Камерун|Cameroon|CMR
+CN|Китай|Пекин|Shanghai|Шанхай|Beijing|КНР (Китайская Народная Республика)|People's Republic of China|China|CHN
+CO|Колумбия|Colombia|COL
+CR|Коста-Рика|Costa Rica|CRI
+CU|Куба|Cuba|CUB
+CV|Кабо-Верде|Cape Verde|CPV
+CW|Кюрасао|Curaçao|CUW
+CX|Остров Рождества|Christmas Island|CXR
+CY|Кипр|Лимасол|Limassol|Cyprus|CYP
+CZ|Чехия|Прага|Prague|Praha|Czech Republic|Czechia|CZE
+DE|Германия|Frankfurt|Франкфурт|Франкфурт на Майне|Düsseldorf|Dusseldorf|Дюссельдорф|Falkenstein|Фалькенштайн|Берлин|Berlin|Nuremberg|Nürnberg|Нюрнберг|Munich|Мюнхен|Darmstadt|Deutschland|Hamburg|Гамбург|Germany|DEU
+DJ|Джибути|Djibouti|DJI
+DK|Дания|Copenhagen|Копенгаген|Denmark|DNK
+DM|Доминика|Dominica|DMA
+DO|Доминиканская Республика|Dominican Republic|DOM
+DZ|Алжир|Algeria|DZA
+EC|Эквадор|Ecuador|ECU
+EE|Эстония|Таллин|Таллинн|Tallinn|Estonia|EST
+EG|Египет|Egypt|EGY
+EH|САДР|Western Sahara|ESH
+ER|Эритрея|Eritrea|ERI
+ES|Испания|Мадрид|Madrid|Barcelona|Барселона|Spain|ESP
+ET|Эфиопия|Ethiopia|ETH
+EU|Евросоюз|European Union|EU
+FI|Финляндия|Helsinki|Хельсинки|Finland|Эспоо|Espoo|Suomi|FIN
+FJ|Фиджи|Fiji|FJI
+FK|Фолклендские острова|Falkland Islands (Malvinas)|FLK
+FM|Микронезия|Micronesia, Federated States of|FSM
+FO|Фареры|Faroe Islands|FRO
+FR|Франция|Париж|Strasbourg|Страсбург|Marseille|Марсель|Paris|France|FRA
+GA|Габон|Gabon|GAB
+GB|Великобритания|Британия|Англия|England|Лондон|London|Manchester|Манчестер|UK|United Kingdom|Great Britain|GBR
+GD|Гренада|Grenada|GRD
+GE|Грузия|Tbilisi|Тбилиси|Georgia|GEO
+GF|Гвиана|French Guiana|GUF
+GG|Гернси|Guernsey|GGY
+GH|Гана|Ghana|GHA
+GI|Гибралтар|Gibraltar|GIB
+GL|Гренландия|Greenland|GRL
+GM|Гамбия|Republic of The Gambia|The Gambia|Gambia|GMB
+GN|Гвинея|Guinea|GIN
+GP|Гваделупа|Guadeloupe|GLP
+GQ|Экваториальная Гвинея|Equatorial Guinea|GNQ
+GR|Греция|Greece|GRC
+GS|Южная Георгия и Южные Сандвичевы Острова|South Georgia and the South Sandwich Islands|SGS
+GT|Гватемала|Guatemala|GTM
+GU|Гуам|Guam|GUM
+GW|Гвинея-Бисау|Guinea-Bissau|GNB
+GY|Гайана|Guyana|GUY
+HK|Гонконг|Hongkong|Hong Kong|HKG
+HM|Херд и Макдональд|Heard Island and McDonald Islands|HMD
+HN|Гондурас|Honduras|HND
+HR|Хорватия|Croatia|HRV
+HT|Гаити|Haiti|HTI
+HU|Венгрия|Будапешт|Budapest|Hungary|HUN
+ID|Индонезия|Indonesia|IDN
+IE|Ирландия|Dublin|Дублин|Ireland|IRL
+IL|Израиль|Тель Авив|Tel Aviv|Israel|ISR
+IM|Остров Мэн|Isle of Man|IMN
+IN|Индия|Mumbai|Мумбаи|Дели|Delhi|India|IND
+IO|Британская территория в Индийском океане|British Indian Ocean Territory|IOT
+IQ|Ирак|Iraq|IRQ
+IR|Иран|Islamic Republic of Iran|Iran|IRN
+IS|Исландия|Iceland|ISL
+IT|Италия|Рим|Rome|Milan|Милан|Italy|ITA
+JE|Джерси|Jersey|JEY
+JM|Ямайка|Jamaica|JAM
+JO|Иордания|Jordan|JOR
+JP|Япония|Tokyo|Токио|Osaka|Осака|Japan|JPN
+KE|Кения|Kenya|KEN
+KG|Кыргызстан|Киргизия|Бишкек|Kyrgyzstan|KGZ
+KH|Камбоджа|Cambodia|KHM
+KI|Кирибати|Kiribati|KIR
+KM|Коморы|Comoros|COM
+KN|Сент-Китс и Невис|Saint Kitts and Nevis|KNA
+KP|КНДР (Корейская Народно-Демократическая Республика)|North Korea|PRK
+KR|Южная Корея|Сеул|Seoul|Корея|Республика Корея|South Korea|Korea, Republic of|Republic of Korea|KOR
+KW|Кувейт|Kuwait|KWT
+KY|Острова Кайман|Cayman Islands|CYM
+KZ|Казахстан|Алматы|Алма Ата|Almaty|Астана|Astana|Kazakhstan|KAZ
+LA|Лаос|Lao People's Democratic Republic|LAO
+LB|Ливан|Lebanon|LBN
+LC|Сент-Люсия|Saint Lucia|LCA
+LI|Лихтенштейн|Liechtenstein|LIE
+LK|Шри-Ланка|Sri Lanka|LKA
+LR|Либерия|Liberia|LBR
+LS|Лесото|Lesotho|LSO
+LT|Литва|Вильнюс|Vilnius|Lithuania|LTU
+LU|Люксембург|Luxembourg|LUX
+LV|Латвия|Рига|Riga|Latvia|LVA
+LY|Ливия|Libya|LBY
+MA|Марокко|Morocco|MAR
+MC|Монако|Monaco|MCO
+MD|Молдова|Молдавия|Кишинев|Кишинёв|Chisinau|Moldova, Republic of|MDA
+ME|Черногория|Montenegro|MNE
+MF|Сен-Мартен|Saint Martin (French part)|MAF
+MG|Мадагаскар|Madagascar|MDG
+MH|Маршалловы Острова|Marshall Islands|MHL
+MK|Северная Македония|The Republic of North Macedonia|North Macedonia|MKD
+ML|Мали|Mali|MLI
+MM|Мьянма|Myanmar|MMR
+MN|Монголия|Mongolia|MNG
+MO|Макао|Macao|MAC
+MP|Северные Марианские Острова|Northern Mariana Islands|MNP
+MQ|Мартиника|Martinique|MTQ
+MR|Мавритания|Mauritania|MRT
+MS|Монтсеррат|Montserrat|MSR
+MT|Мальта|Malta|MLT
+MU|Маврикий|Mauritius|MUS
+MV|Мальдивы|Maldives|MDV
+MW|Малави|Malawi|MWI
+MX|Мексика|Mexico|MEX
+MY|Малайзия|Malaysia|MYS
+MZ|Мозамбик|Mozambique|MOZ
+NA|Намибия|Namibia|NAM
+NC|Новая Каледония|New Caledonia|NCL
+NE|Нигер|Niger|NER
+NF|Остров Норфолк|Norfolk Island|NFK
+NG|Нигерия|Nigeria|NGA
+NI|Никарагуа|Nicaragua|NIC
+NL|Нидерланды|Голландия|Holland|Амстердам|Amsterdam|Rotterdam|Роттердам|Dronten|Meppel|Naaldwijk|Almere|Netherlands|The Netherlands|Netherlands (Kingdom of the)|NLD
+NO|Норвегия|Осло|Oslo|Norway|NOR
+NP|Непал|Nepal|NPL
+NR|Науру|Nauru|NRU
+NU|Ниуэ|Niue|NIU
+NZ|Новая Зеландия|New Zealand|NZL
+OM|Оман|Oman|OMN
+PA|Панама|Panama|PAN
+PE|Перу|Peru|PER
+PF|Французская Полинезия|French Polynesia|PYF
+PG|Папуа — Новая Гвинея|Papua New Guinea|PNG
+PH|Филиппины|Philippines|PHL
+PK|Пакистан|Pakistan|PAK
+PL|Польша|Варшава|Warsaw|Warszawa|Gdansk|Гданьск|Краков|Poland|POL
+PM|Сен-Пьер и Микелон|Saint Pierre and Miquelon|SPM
+PN|Острова Питкэрн|Pitcairn|Pitcairn Islands|PCN
+PR|Пуэрто-Рико|Puerto Rico|PRI
+PS|Государство Палестина|State of Palestine|Palestine|PSE
+PT|Португалия|Лиссабон|Lisbon|Portugal|PRT
+PW|Палау|Palau|PLW
+PY|Парагвай|Paraguay|PRY
+QA|Катар|Qatar|QAT
+RE|Реюньон|Reunion|REU
+RO|Румыния|Бухарест|Bucharest|Romania|ROU
+RS|Сербия|Belgrade|Белград|Serbia|SRB
+RU|Россия|Москва|Moscow|Санкт Петербург|СПб|Saint Petersburg|Новосибирск|Петербург|Новосиб|Казань|Екатеринбург|Российская Федерация|Russian Federation|Russia|RUS
+RW|Руанда|Rwanda|RWA
+SA|Саудовская Аравия|Saudi Arabia|SAU
+SB|Соломоновы Острова|Solomon Islands|SLB
+SC|Сейшельские Острова|Seychelles|SYC
+SD|Судан|Sudan|SDN
+SE|Швеция|Стокгольм|Stockholm|Gothenburg|Sweden|SWE
+SG|Сингапур|Singapore|SGP
+SH|Острова Святой Елены, Вознесения и Тристан-да-Кунья|Saint Helena|SHN
+SI|Словения|Slovenia|SVN
+SJ|Шпицберген и Ян-Майен|Svalbard and Jan Mayen|SJM
+SK|Словакия|Slovakia|SVK
+SL|Сьерра-Леоне|Sierra Leone|SLE
+SM|Сан-Марино|San Marino|SMR
+SN|Сенегал|Senegal|SEN
+SO|Сомали|Somalia|SOM
+SR|Суринам|Suriname|SUR
+SS|Южный Судан|South Sudan|SSD
+ST|Сан-Томе и Принсипи|Sao Tome and Principe|STP
+SV|Сальвадор|El Salvador|SLV
+SX|Синт-Мартен|Sint Maarten (Dutch part)|SXM
+SY|Сирия|Syrian Arab Republic|SYR
+SZ|Эсватини|Eswatini|SWZ
+TC|Теркс и Кайкос|Turks and Caicos Islands|TCA
+TD|Чад|Chad|TCD
+TF|Французские Южные и Антарктические Территории|French Southern Territories|ATF
+TG|Того|Togo|TGO
+TH|Таиланд|Thailand|Бангкок|Bangkok|THA
+TJ|Таджикистан|Tajikistan|TJK
+TK|Токелау|Tokelau|TKL
+TL|Восточный Тимор|Timor-Leste|TLS
+TM|Туркмения|Turkmenistan|TKM
+TN|Тунис|Tunisia|TUN
+TO|Тонга|Tonga|TON
+TR|Турция|Стамбул|Istanbul|Анкара|Ankara|İstanbul|Türkiye|Turkey|TUR
+TT|Тринидад и Тобаго|Trinidad and Tobago|TTO
+TV|Тувалу|Tuvalu|TUV
+TW|Тайвань|Китайская Республика|Taiwan, Province of China|Taiwan|TWN
+TZ|Танзания|United Republic of Tanzania|Tanzania|TZA
+UA|Украина|Киев|Kyiv|Kiev|Ukraine|UKR
+UG|Уганда|Uganda|UGA
+UM|Внешние малые острова (США)|United States Minor Outlying Islands|UMI
+US|США|Нью Йорк|New York|Los Angeles|Лос Анджелес|Атланта|Atlanta|Чикаго|Chicago|Miami|Майами|Seattle|Сиэтл|Даллас|Dallas|San Francisco|Сан Франциско|Las Vegas|Лас Вегас|Ashburn|New Jersey|Нью Джерси|Америка|United States|United States of America|USA|U.S.A.|US|U.S.
+UY|Уругвай|Uruguay|URY
+UZ|Узбекистан|Ташкент|Tashkent|Uzbekistan|UZB
+VA|Ватикан|Holy See (Vatican City State)|VAT
+VC|Сент-Винсент и Гренадины|Saint Vincent and the Grenadines|VCT
+VE|Венесуэла|Venezuela|VEN
+VG|Виргинские Острова (Великобритания)|Virgin Islands, British|VGB
+VI|Виргинские Острова (США)|Virgin Islands, U.S.|VIR
+VN|Вьетнам|Vietnam|VNM
+VU|Вануату|Vanuatu|VUT
+WF|Уоллис и Футуна|Wallis and Futuna|WLF
+WS|Самоа|Samoa|WSM
+XK|Косово|Kosovo|XKK
+YE|Йемен|Yemen|YEM
+YT|Майотта|Mayotte|MYT
+ZA|ЮАР|Южная Африка|Johannesburg|South Africa|ZAF
+ZM|Замбия|Zambia|ZMB
+ZW|Зимбабве|Zimbabwe|ZWE
