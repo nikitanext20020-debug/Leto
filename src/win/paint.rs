@@ -10,6 +10,7 @@ use windows_sys::Win32::{
 };
 mod controls;
 mod dashboard;
+mod lake;
 pub(super) mod modal;
 pub(super) mod report;
 mod rows;
@@ -53,7 +54,6 @@ thread_local! {
  static HOT: Cell<HWND>=const{Cell::new(null_mut())};
  static FLAGS:Cell<HBITMAP>=const{Cell::new(null_mut())};
  static FONTS:RefCell<std::collections::BTreeMap<(i32,bool),HFONT>>=const{RefCell::new(std::collections::BTreeMap::new())};
- static LAKE:Cell<HBITMAP>=const{Cell::new(null_mut())};
  static DARK:Cell<bool>=const{Cell::new(false)};
  static PAPER:Cell<HBRUSH>=const{Cell::new(null_mut())};
  static SCALE:Cell<f32>=const{Cell::new(1.)};
@@ -182,6 +182,7 @@ pub fn mode(ui: Ui, mode: Mode) {
 pub fn status(ui: Ui, active: Status) {
     if ACTIVE.replace(active) != active {
         unsafe {
+            lake::status(ui.0, active);
             InvalidateRect(ui.0, null(), 0);
             for id in [135, 137] {
                 InvalidateRect(GetDlgItem(ui.0, id), null(), 0);
@@ -271,7 +272,7 @@ pub unsafe fn init(ui: Ui) {
         height,
         0,
     );
-    LAKE.set(dashboard::panorama(h));
+    lake::init(h);
     theme(ui, false);
     let f = font(15, false);
     for (id, x, y, w, hgt) in [
@@ -373,7 +374,7 @@ pub unsafe fn cleanup() {
         }
     });
     DeleteObject(PAPER.replace(null_mut()));
-    DeleteObject(LAKE.replace(null_mut()));
+    lake::cleanup();
     DeleteObject(FLAGS.replace(null_mut()));
     super::tray::cleanup_gdi();
 }
@@ -553,6 +554,13 @@ unsafe fn draw(h: HWND, id: usize) {
     let back = CreateCompatibleDC(dc);
     let bm = CreateCompatibleBitmap(dc, r.right, r.bottom);
     let old = SelectObject(back, bm);
+    IntersectClipRect(
+        back,
+        ps.rcPaint.left,
+        ps.rcPaint.top,
+        ps.rcPaint.right,
+        ps.rcPaint.bottom,
+    );
     FillRect(back, &r, PAPER.get());
     let c = Canvas {
         graphics: Cell::new(null_mut()),
