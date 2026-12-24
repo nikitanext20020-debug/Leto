@@ -588,7 +588,12 @@ impl Canvas {
                     if hot || focus { GREEN } else { INK },
                     0,
                 );
-                self.text(hint(id), 0, 32, w - 56, 40, 14, false, MUTED, DT_WORDBREAK);
+                let note = if id == 222 {
+                    super::super::options::startup_hint(checked)
+                } else {
+                    hint(id)
+                };
+                self.text(note, 0, 32, w - 56, 40, 14, false, MUTED, DT_WORDBREAK);
                 self.shapes(|g| {
                     let fill = if checked {
                         ACTION

@@ -17,6 +17,7 @@ SetCompressor /SOLID lzma
 !define APPNAME "Лето"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\LetoDesktop"
 !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
+!define APPROVED_KEY "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
 
 Name "${APPNAME} ${VERSION}"
 OutFile "${OUT}"
@@ -222,6 +223,7 @@ Section "Uninstall"
     ReadRegStr $R1 HKCU "${RUN_KEY}" "LetoDesktop"
     ${If} $R1 == '"$INSTDIR\Leto.exe" --startup'
       DeleteRegValue HKCU "${RUN_KEY}" "LetoDesktop"
+      DeleteRegValue HKCU "${APPROVED_KEY}" "LetoDesktop"
     ${EndIf}
     ReadRegStr $R1 HKCU "${UNINST_KEY}" "InstallLocation"
     ${If} $R1 == "$INSTDIR"

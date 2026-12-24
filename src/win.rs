@@ -854,6 +854,10 @@ impl Ui {
                 s.runner = Some(r);
                 if let Err(e) = options::repair_startup(&s.opts) {
                     self.set(120, e)
+                } else if !from_login() {
+                    if let Some(note) = options::startup_warning(&s.opts) {
+                        self.set(120, note);
+                    }
                 }
                 let action = boot_action(
                     s,
@@ -874,7 +878,13 @@ impl Ui {
                         "Автоподключение: нужна сохранённая подписка с доступным сервером.",
                     ),
                     Boot::Tray => {
-                        self.minimize(s);
+                        if self.minimize(s) {
+                            self.notify(
+                                s,
+                                "Лето запущено",
+                                "Окно свёрнуто в трей: значок рядом с часами.",
+                            );
+                        }
                     }
                     Boot::Elevate => self.elevate(s),
                     Boot::NoRights => self.message("Нет прав для запуска TUN. VPN не подключён."),

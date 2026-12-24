@@ -13,6 +13,10 @@ use windows_sys::Win32::{
 const PREFS: *const u16 = w!("Settings05");
 const RUN: *const u16 = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
 const STARTUP: *const u16 = w!("LetoDesktop");
+/// Task Manager / Settings keep their "disabled at startup" decision here,
+/// separate from the Run value itself.
+const APPROVED: *const u16 =
+    w!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run");
 pub(super) fn read_settings() -> Res<Settings> {
     if isolated() {
         return Ok(Settings {
@@ -200,26 +204,165 @@ pub(super) fn repair_startup(s: &Settings) -> Res<()> {
     }
     Ok(())
 }
-fn save_options(previous: &Settings, draft: &Settings, picker: bool) -> Res<()> {
-    if isolated() || picker || (!previous.startup && !draft.startup) {
-        return store(draft);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Startup {
+    /// The Run entry points at this copy and Windows has not disabled it.
+    Active,
+    /// The Run entry is correct, but Task Manager / Settings disabled it.
+    Disabled,
+    /// No Run entry exists for Leto.
+    Missing,
+    /// The Run entry starts another copy of Leto (or an unknown command).
+    Other,
+    /// The state could not be read; never guess in that case.
+    Unknown,
+}
+/// `StartupApproved\Run` values are a state DWORD followed by the disable
+/// timestamp. Bit 0 of the state marks the entry as disabled (0x03, 0x07);
+/// 0x02 and 0x06 mean enabled.
+fn approval_blocks(data: &[u8]) -> bool {
+    data.len() >= 4 && data[0] & 1 != 0
+}
+fn read_approval() -> Res<Option<Vec<u8>>> {
+    let mut buf = vec![0u8; 64];
+    let mut bytes = buf.len() as u32;
+    match unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            APPROVED,
+            STARTUP,
+            RRF_RT_REG_BINARY,
+            null_mut(),
+            buf.as_mut_ptr().cast(),
+            &mut bytes,
+        )
+    } {
+        ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND => Ok(None),
+        ERROR_SUCCESS => {
+            buf.truncate((bytes as usize).min(buf.len()));
+            Ok(Some(buf))
+        }
+        _ => Err(RUN_ERROR),
     }
-    // An explicit save should also repair a missing or outdated Run path
-    // when the user has left the startup checkbox on.
-    let old = read_run()?;
-    let new = if draft.startup {
-        Some(registration(
-            &std::env::current_exe().map_err(|_| RUN_ERROR)?,
-        )?)
-    } else {
-        None
+}
+fn write_approval(data: Option<&[u8]>) -> Res<()> {
+    if isolated() {
+        return Ok(());
+    }
+    let status = match data {
+        Some(bytes) => unsafe {
+            RegSetKeyValueW(
+                HKEY_CURRENT_USER,
+                APPROVED,
+                STARTUP,
+                REG_BINARY,
+                bytes.as_ptr().cast(),
+                bytes.len() as u32,
+            )
+        },
+        None => unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, APPROVED, STARTUP) },
     };
-    if old == new {
+    if matches!(
+        status,
+        ERROR_SUCCESS | ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND
+    ) {
+        Ok(())
+    } else {
+        Err(RUN_ERROR)
+    }
+}
+fn startup_state() -> Startup {
+    if isolated() {
+        return Startup::Unknown;
+    }
+    let Ok(exe) = std::env::current_exe() else {
+        return Startup::Unknown;
+    };
+    let Ok(cmd) = registration(&exe) else {
+        return Startup::Unknown;
+    };
+    match read_run() {
+        Ok(None) => Startup::Missing,
+        Ok(Some(value)) if value.to_lowercase() == cmd.to_lowercase() => match read_approval() {
+            Ok(Some(bytes)) if approval_blocks(&bytes) => Startup::Disabled,
+            Ok(_) => Startup::Active,
+            Err(_) => Startup::Unknown,
+        },
+        Ok(Some(_)) => Startup::Other,
+        Err(_) => Startup::Unknown,
+    }
+}
+const STARTUP_HINT: &str = "После входа в Windows. Успешный запуск свернёт окно в трей.";
+pub(super) fn startup_hint(checked: bool) -> &'static str {
+    if !checked {
+        return STARTUP_HINT;
+    }
+    match startup_state() {
+        Startup::Disabled => {
+            "Windows отключил запуск в «Автозагрузке». Нажмите «Сохранить», чтобы включить снова."
+        }
+        Startup::Missing => {
+            "Windows не запускает эту копию Лето. Нажмите «Сохранить», чтобы восстановить запуск."
+        }
+        Startup::Other => {
+            "Автозапуск настроен на другую копию Лето. Нажмите «Сохранить», чтобы переключить."
+        }
+        Startup::Active | Startup::Unknown => STARTUP_HINT,
+    }
+}
+/// Shown once in the main window when the saved preference is on but Windows
+/// will not start this copy at logon.
+pub(super) fn startup_warning(s: &Settings) -> Option<&'static str> {
+    if !s.startup {
+        return None;
+    }
+    match startup_state() {
+        Startup::Disabled => Some("Автозапуск отключён Windows. Настройки → Windows → Сохранить."),
+        Startup::Missing => Some("Автозапуск удалён из Windows. Настройки → Windows → Сохранить."),
+        Startup::Other => Some("Автозапуск у другой копии Лето. Настройки → Windows → Сохранить."),
+        Startup::Active | Startup::Unknown => None,
+    }
+}
+fn save_options(draft: &Settings, picker: bool) -> Res<()> {
+    if isolated() || picker {
         return store(draft);
     }
-    write_run(new.as_deref())?;
+    if !draft.startup {
+        let old = read_run().ok().flatten();
+        if old.is_some() {
+            write_run(None)?;
+        }
+        let result = store(draft);
+        if result.is_err() {
+            if let Some(old) = old.as_deref() {
+                let _ = write_run(Some(old));
+            }
+        } else {
+            let _ = write_approval(None);
+        }
+        return result;
+    }
+    // An explicit save is the user's confirmation: point the Run entry at this
+    // copy and clear a "disabled at startup" mark left by Task Manager.
+    let old = read_run()?;
+    let new = registration(&std::env::current_exe().map_err(|_| RUN_ERROR)?)?;
+    let approval = read_approval().ok().flatten();
+    let blocked = approval.as_deref().is_some_and(approval_blocks);
+    if old.as_deref() == Some(new.as_str()) && !blocked {
+        return store(draft);
+    }
+    write_run(Some(&new))?;
+    if blocked {
+        if let Err(e) = write_approval(None) {
+            let _ = write_run(old.as_deref());
+            return Err(e);
+        }
+    }
     if let Err(e) = store(draft) {
-        write_run(old.as_deref())?;
+        let _ = write_run(old.as_deref());
+        if blocked {
+            let _ = write_approval(approval.as_deref());
+        }
         return Err(e);
     }
     Ok(())
@@ -568,6 +711,9 @@ unsafe extern "system" fn options(h: HWND, m: u32, wp: usize, lp: isize) -> isiz
             list.hidden.clear();
             list.count(ui);
         }
+        222 => {
+            windows_sys::Win32::Graphics::Gdi::InvalidateRect(h, null(), 0);
+        }
         230 => {
             if edit(h, s, true, 0) {
                 ui.set(230, &format!("Приложения  ·  {}", s.apps.len()));
@@ -635,6 +781,7 @@ impl Ui {
         if s.prefs_error {
             return self.message("Настройки недоступны. Сохранение отключено.");
         }
+        let startup_notice = startup_warning(&s.opts);
         let mut draft = s.opts.clone();
         if !edit(self.0, &mut draft, picker, open_tab) {
             return;
@@ -683,7 +830,7 @@ impl Ui {
             self.message("Ctrl + Alt + L уже занята другой программой.");
             return;
         }
-        if let Err(e) = save_options(&s.opts, &draft, picker) {
+        if let Err(e) = save_options(&draft, picker) {
             if draft.hotkey && !s.opts.hotkey {
                 shortcut(self.0, false);
             }
@@ -713,6 +860,12 @@ impl Ui {
         }
         let guard_changed = s.opts.guard != draft.guard;
         s.opts = draft;
+        if startup_notice.is_some() && startup_warning(&s.opts).is_none() {
+            self.set(
+                120,
+                "Красный цвет — задержка от 800 мс  ·  F5 — диагностика",
+            );
+        }
         if !s.opts.guard {
             s.recovery.lock = None;
         }
@@ -837,5 +990,23 @@ mod tests {
         ));
         assert!(registration(std::path::Path::new("Leto.exe")).is_err());
         assert!(registration(&missing.join("я".repeat(300))).is_err());
+    }
+    #[test]
+    fn startup_approved_disable_mark_is_recognized() {
+        assert!(!approval_blocks(&[]));
+        assert!(!approval_blocks(&[3, 0, 0]));
+        assert!(!approval_blocks(&[2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
+        assert!(!approval_blocks(&[6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
+        assert!(approval_blocks(&[3, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8]));
+        assert!(approval_blocks(&[7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
+    }
+    #[test]
+    fn startup_notes_never_claim_unknown_state() {
+        assert_eq!(startup_hint(false), STARTUP_HINT);
+        assert_eq!(startup_hint(true), STARTUP_HINT);
+        let mut settings = Settings::default();
+        assert!(startup_warning(&settings).is_none());
+        settings.startup = true;
+        assert!(startup_warning(&settings).is_none());
     }
 }
