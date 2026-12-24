@@ -228,6 +228,20 @@ impl Runner {
         }
         Ok(())
     }
+    /// Programs that must reach the network while everything else is blocked.
+    pub(super) fn programs(&self) -> Res<Vec<String>> {
+        let mut out = vec![
+            std::env::current_exe().map_err(|_| CORE)?,
+            self.dir.join("sing-box.exe"),
+        ];
+        if self.xray {
+            out.push(self.dir.join("xray.exe"));
+        }
+        Ok(out
+            .into_iter()
+            .map(|p| p.to_string_lossy().into_owned())
+            .collect())
+    }
     pub(super) fn diagnostics(mut self, tun: bool) -> Self {
         self.test_during_tun = tun;
         self

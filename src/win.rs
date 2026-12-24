@@ -1,11 +1,13 @@
 mod browser;
 mod chat;
 mod countries;
+mod guard;
 mod import;
 mod internet;
 mod options;
 #[cfg(all(test, feature = "ui-lab"))]
 mod preflight;
+mod recovery;
 mod routes;
 mod sites;
 mod subscription;
@@ -310,6 +312,8 @@ enum Status {
     Limited,
     Failed,
     Unverified,
+    Retrying,
+    Blocked,
 }
 #[derive(Clone)]
 struct CachedRow {
@@ -382,7 +386,7 @@ struct State {
     dirty: bool,
     store_readable: bool,
     engine: Option<Engine>,
-
+    recovery: recovery::Recovery,
     local_file: bool,
     sample: Option<meter::Reading>,
 }
@@ -493,7 +497,7 @@ impl Ui {
                 .as_ref()
                 .map_or_else(|| "Проверить ChatGPT".into(), chat::Chat::caption),
         );
-        paint::status(self, s.status);
+        paint::status(self, s.shown());
         for id in [101, 107, 114, 134, 136, 138] {
             self.enable(id, idle)
         }
@@ -559,7 +563,7 @@ impl Ui {
         }
         self.set(
             110,
-            if live {
+            if live || s.held() {
                 "Отключить"
             } else {
                 "Подключить"
@@ -589,7 +593,10 @@ impl Ui {
                 "Тест сервера"
             },
         );
-        self.enable(110, live || (idle && selected && s.runner.is_some()));
+        self.enable(
+            110,
+            live || s.held() || (idle && selected && s.runner.is_some()),
+        );
     }
     fn elevate(self, s: &mut State) {
         use std::os::windows::ffi::OsStrExt;
@@ -629,7 +636,7 @@ impl Ui {
             }
         }
     }
-    fn stop(self, s: &mut State) {
+    fn teardown(self, s: &mut State) {
         s.minimize_after_connect = false;
         self.clear_web(s);
         self.stop_chat(s);
@@ -661,13 +668,13 @@ impl Ui {
         self.tray_refresh(s);
     }
     fn toggle(self, s: &mut State) {
-        if s.engine.is_some() {
+        if s.engine.is_some() || s.held() {
             self.stop(s);
             self.message("Отключено");
             self.apply_update(s);
             return;
         }
-        self.connect(s, false);
+        self.connect_again(s);
     }
     fn connect(self, s: &mut State, solo: bool) {
         if s.pending.is_some() || s.engine.is_some() {
@@ -687,6 +694,12 @@ impl Ui {
         self.web_cancel(s);
         self.ping_stop(s);
         let Some(id) = s.selected else { return };
+        self.cancel_retry(s);
+        if let Err(e) = self.arm(s) {
+            self.connect_failed(s, e);
+            self.refresh(s);
+            return self.tray_refresh(s);
+        }
         let mut ids = Vec::new();
         if !solo && (s.opts.monitor || s.opts.auto) {
             let mut seen = std::collections::BTreeSet::new();
@@ -733,7 +746,7 @@ impl Ui {
                 self.connect(s, true);
                 return;
             }
-            Err(e) => self.message(e),
+            Err(e) => self.connect_failed(s, e),
         }
         self.refresh(s);
         self.tray_refresh(s);
@@ -770,13 +783,22 @@ impl Ui {
         if s.engine.as_mut().is_none_or(Engine::alive) {
             return;
         }
-        let early = s.uptime.is_some_and(|t| t.elapsed().as_secs() < 10);
+        let uptime = s.uptime.map_or(0, |t| t.elapsed().as_secs());
+        let early = uptime < 10;
         let retry = s.retry_solo && early;
-        self.stop(s);
+        let wanted = s.recovery.wanted || !early;
+        self.pause(s);
+        s.recovery.wanted = wanted;
         if retry {
             self.connect(s, true);
-            return;
+            if s.engine.is_some() {
+                return;
+            }
         }
+        if wanted {
+            return self.recover(s, uptime);
+        }
+        self.stop(s);
         let reason = if early {
             if self.tun() {
                 "Сбой запуска TUN. Проверьте права, профиль и другие VPN."
@@ -923,6 +945,7 @@ impl Ui {
                 8 => self.update_due(s),
                 9 => self.repaint_list(s),
                 10 => self.subscription_info(s),
+                12 => self.retry(s),
                 _ => return 0,
             },
             WM_TIMECHANGE | WM_ACTIVATEAPP if msg == WM_TIMECHANGE || wp != 0 => {
@@ -963,7 +986,7 @@ impl Ui {
                 16 => {
                     if s.engine.is_none() {
                         self.select(s);
-                        self.toggle(s);
+                        self.connect_again(s);
                     } else if let Some(id) = s.preview {
                         self.switch_prompt(s, id);
                     }
@@ -1068,7 +1091,7 @@ impl Ui {
                     (106, LBN_SELCHANGE) => self.select(s),
                     (106, LBN_DBLCLK) if s.engine.is_none() => {
                         self.select(s);
-                        self.toggle(s);
+                        self.connect_again(s);
                     }
                     (116, EN_CHANGE) => self.show_list(s),
                     (106, LBN_DBLCLK) => {

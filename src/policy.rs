@@ -48,6 +48,10 @@ pub struct Settings {
     pub interval: u32,
     pub widget: bool,
     pub auto: bool,
+    /// Move to a responding reserve when the chosen server goes silent.
+    pub failover: bool,
+    /// Block traffic outside the tunnel until the user disconnects.
+    pub guard: bool,
     pub traffic: bool,
     pub lan: bool,
     pub ru: bool,
@@ -77,6 +81,8 @@ impl Default for Settings {
             interval: 90,
             widget: true,
             auto: false,
+            failover: true,
+            guard: false,
             traffic: false,
             lan: true,
             ru: false,

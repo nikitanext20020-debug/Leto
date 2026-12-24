@@ -404,7 +404,7 @@ impl Ui {
         let prev_mode = s.opts.mode;
         let admin = unsafe { IsUserAnAdmin() != 0 };
         if was_live {
-            self.stop(s);
+            self.pause(s);
         }
         self.switch(s, id);
         if was_live {

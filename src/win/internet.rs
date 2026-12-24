@@ -156,7 +156,7 @@ impl Ui {
                         self.switch_prompt(s, target);
                     } else {
                         s.selected = Some(target);
-                        self.toggle(s);
+                        self.connect_again(s);
                     }
                 }
                 9 if can_test => self.speed(s, target),
@@ -331,11 +331,11 @@ impl Ui {
             )
         } == IDYES
         {
-            self.stop(s);
+            self.pause(s);
             s.selected = Some(id);
             self.show_list(s);
             self.reveal(s);
-            self.connect(s, false);
+            self.connect_again(s);
         }
     }
     pub(super) fn start_check(
@@ -465,7 +465,11 @@ impl Ui {
         unsafe {
             KillTimer(self.0, 7);
             if s.engine.is_some() && s.opts.monitor {
-                let secs = if soon { 15 } else { s.opts.interval };
+                let secs = if soon {
+                    15
+                } else {
+                    s.health.interval(s.opts.interval)
+                };
                 SetTimer(self.0, 7, secs * 1000, None);
             }
         }
@@ -532,11 +536,11 @@ impl Ui {
             )
         } == IDYES
         {
-            self.stop(s);
+            self.pause(s);
             s.selected = Some(id);
             self.show_list(s);
             self.reveal(s);
-            self.connect(s, false);
+            self.connect_again(s);
         } else {
             s.health.offer = None;
             self.refresh(s);
@@ -679,6 +683,9 @@ impl Ui {
                 .iter()
                 .filter_map(|&i| checks::rank(s.rows[i].sites).map(|(_, ms)| (i, ms)))
                 .collect::<Vec<_>>();
+            if self.failover(s, &choices) {
+                return;
+            }
             if s.health.suggest(&choices) {
                 let (i, ms) = s.health.offer.unwrap();
                 let text = format!("Быстрее: {} · {ms} мс", s.rows[i].name);
@@ -714,10 +721,13 @@ impl Ui {
                 } else {
                     format!(
                         "Автопроверка каждые {} с  ·  ChatGPT по запросу",
-                        s.opts.interval
+                        s.health.interval(s.opts.interval)
                     )
                 },
             );
+            if timing.is_some() {
+                self.recovered(s);
+            }
             self.query_active(s);
             if action == Action::Search
                 && s.opts.monitor

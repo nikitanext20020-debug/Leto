@@ -80,9 +80,9 @@ fn download(address: &str, prefs: &Settings) -> Res<(String, Usage, Metadata)> {
     unsafe {
         let s = Http::new(WinHttpOpen(
             if prefs.compatibility {
-                w!("Happ/0.6 (compatible; Leto/0.9.4; Windows)")
+                w!("Happ/0.6 (compatible; Leto/0.9.5; Windows)")
             } else {
-                w!("Leto/0.9.4 (Windows)")
+                w!("Leto/0.9.5 (Windows)")
             },
             WINHTTP_ACCESS_TYPE_NO_PROXY,
             null(),

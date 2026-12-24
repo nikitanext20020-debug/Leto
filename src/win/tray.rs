@@ -16,7 +16,7 @@ fn fit<const N: usize>(dst: &mut [u16; N], s: &str) {
     dst[i] = 0
 }
 fn label(s: &State) -> String {
-    let (state, _) = paint::phase(s.status);
+    let (state, _) = paint::phase(s.shown());
     if s.engine.is_none() {
         return state.into();
     }
@@ -36,9 +36,9 @@ thread_local! {
     static DRAG:std::cell::Cell<Option<(i32,i32,bool)>>=const{std::cell::Cell::new(None)};
 }
 fn badge(s: &State) -> paint::badge::Badge {
-    let (state, _) = paint::phase(s.status);
+    let (state, _) = paint::phase(s.shown());
     let mut badge = paint::badge::Badge {
-        status: s.status,
+        status: s.shown(),
         title: state.into(),
         note: String::new(),
         ping: String::new(),
@@ -374,6 +374,10 @@ impl Ui {
             AppendMenuW(m, MF_STRING, 1, w!("Открыть Лето"));
             if s.engine.is_some() {
                 AppendMenuW(m, MF_STRING, 2, w!("Отключить VPN"));
+            } else if s.recovery.lock.is_some() {
+                AppendMenuW(m, MF_STRING, 2, w!("Отключить и вернуть интернет"));
+            } else if s.recovery.waiting {
+                AppendMenuW(m, MF_STRING, 2, w!("Не восстанавливать VPN"));
             } else if s.selected.is_some() && s.runner.is_some() && s.pending.is_none() {
                 let srv = s
                     .selected
@@ -488,8 +492,8 @@ impl Ui {
                     self.edit_options(s, false, 6);
                 }
                 1 => self.restore_window(s),
-                2 if s.engine.is_some() => self.toggle(s),
-                6 if s.engine.is_none() => self.toggle(s),
+                2 if s.engine.is_some() || s.held() => self.toggle(s),
+                6 if s.engine.is_none() => self.connect_again(s),
                 3 => {
                     PostMessageW(self.0, WM_CLOSE, 0, 0);
                 }
@@ -514,16 +518,16 @@ impl Ui {
                     if idx < s.rows.len() {
                         if s.engine.is_some() {
                             if s.actual.or(s.selected) != Some(idx) {
-                                self.stop(s);
+                                self.pause(s);
                                 s.selected = Some(idx);
                                 self.show_list(s);
-                                self.connect(s, false);
+                                self.connect_again(s);
                             }
                         } else {
                             s.selected = Some(idx);
                             self.show_list(s);
                             self.changed(s);
-                            self.connect(s, false);
+                            self.connect_again(s);
                         }
                         self.tray_refresh(s);
                     }

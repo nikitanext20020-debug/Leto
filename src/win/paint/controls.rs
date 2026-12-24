@@ -127,7 +127,7 @@ impl Canvas {
                     } else {
                         match ACTIVE.get() {
                             Status::Online => 0x26756b,
-                            Status::Checking | Status::Limited => 0x7c5d2e,
+                            Status::Checking | Status::Limited | Status::Retrying => 0x7c5d2e,
                             _ => PANEL_LINE,
                         }
                     };

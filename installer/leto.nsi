@@ -1,6 +1,6 @@
-; Лето 0.9.4 per-user Windows x64 installer (NSIS 3, amd64-unicode, solid LZMA).
+; Лето 0.9.5 per-user Windows x64 installer (NSIS 3, amd64-unicode, solid LZMA).
 ; No administrator privileges required to install (installs under %LOCALAPPDATA%\Programs\Leto).
-; Build: makensis /WX /DSRC=<папка Leto-0.9> /DOUT=<путь к Leto-0.9.4-Setup.exe> installer\leto.nsi
+; Build: makensis /WX /DSRC=<папка Leto-0.9> /DOUT=<путь к Leto-0.9.5-Setup.exe> installer\leto.nsi
 Target amd64-unicode
 Unicode true
 ManifestDPIAware true
@@ -11,9 +11,9 @@ SetCompressor /SOLID lzma
   !error "Pass /DSRC=<release folder>"
 !endif
 !ifndef OUT
-  !define OUT "Leto-0.9.4-Setup.exe"
+  !define OUT "Leto-0.9.5-Setup.exe"
 !endif
-!define VERSION "0.9.4"
+!define VERSION "0.9.5"
 !define APPNAME "Лето"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\LetoDesktop"
 !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
@@ -187,7 +187,7 @@ Section "Ярлык на рабочем столе" SecDesktop
 SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "Нативный клиент Лето 0.9.4, проверенные ядра sing-box 1.14.9 и Xray 26.11.9, локальные наборы правил RU."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "Нативный клиент Лето 0.9.5, проверенные ядра sing-box 1.14.9 и Xray 26.11.9, локальные наборы правил RU."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecStartMenu} "Добавить папку «Лето» в меню «Пуск» текущего пользователя."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "Создать значок «Лето» на рабочем столе."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
