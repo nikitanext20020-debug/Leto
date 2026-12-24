@@ -180,6 +180,64 @@ pub fn parse_hosts(text: &str) -> Res<Vec<String>> {
     }
     Ok(hosts)
 }
+const GMAIL_ENTRY: [&str; 4] = [
+    "gmail.com",
+    "www.gmail.com",
+    "googlemail.com",
+    "mail.google.com",
+];
+/// Gmail redirects between these hosts. Splitting them between VPN and direct
+/// leaves the page dependent on both routes and on two client addresses.
+const GMAIL: [&str; 15] = [
+    "gmail.com",
+    "googlemail.com",
+    "mail.google.com",
+    "accounts.google.com",
+    "accounts.youtube.com",
+    "apis.google.com",
+    "contacts.google.com",
+    "ogs.google.com",
+    "people-pa.clients6.google.com",
+    "signaler-pa.clients6.google.com",
+    "ssl.gstatic.com",
+    "www.gstatic.com",
+    "fonts.gstatic.com",
+    "lh3.googleusercontent.com",
+    "mail-attachment.googleusercontent.com",
+];
+/// Hosts actually routed for the saved list. Computed when connecting, so the
+/// list in the preferences stays as the user typed it.
+fn routed_hosts(saved: &[String]) -> Vec<String> {
+    let mut hosts = std::collections::BTreeSet::new();
+    let mut add = |host: &str| {
+        hosts.insert(host.to_owned());
+        match host.strip_prefix("www.") {
+            Some(bare) if bare.contains('.') => hosts.insert(bare.to_owned()),
+            Some(_) => false,
+            None => hosts.insert(format!("www.{host}")),
+        };
+    };
+    for host in saved {
+        add(host);
+    }
+    if saved.iter().any(|h| GMAIL_ENTRY.contains(&h.as_str())) {
+        hosts.extend(GMAIL.map(String::from));
+    }
+    hosts.into_iter().collect()
+}
+/// Resolve directly routed names with the ISP resolver and only to IPv4. The TUN
+/// accepts IPv6 connections before dialling, so without working IPv6 at the ISP
+/// a browser would hang instead of falling back. HTTPS records can carry IPv6
+/// hints and ECH keys, and ECH hides the name the route rules match.
+fn direct_dns(rules: &mut Vec<Value>, matcher: Value) {
+    let mut empty = matcher.clone();
+    empty["query_type"] = json!(["AAAA", "HTTPS"]);
+    empty["action"] = json!("predefined");
+    let mut local = matcher;
+    local["action"] = json!("route");
+    local["server"] = json!("local");
+    rules.extend([empty, local]);
+}
 /// Parse a single UIA value. Unlike free-form preferences, the browser
 /// must supply an unambiguous authority, never markup or a list of hosts.
 pub fn browser_host(raw: &str) -> Option<String> {
@@ -472,6 +530,7 @@ pub fn build(
     }
     let mut cfg = json!({"log":{"disabled":true},"outbounds":outbounds,"route":{"final":"proxy","default_domain_resolver":"local"}});
     let mut rules = vec![];
+    let mut dns = vec![];
     if opts.mode.tun() {
         cfg["inbounds"] = json!([{"type":"tun","tag":"desktop","interface_name":"Leto","address":["172.29.244.1/30","fd68:bf19:ce40::1/126"],
             "mtu":if opts.jumbo{9000}else{1500},"auto_route":true,"strict_route":true,"stack":"system","dns_mode":"hijack"}]);
@@ -523,10 +582,8 @@ pub fn build(
             // the remote DoH over the proxy they would get addresses picked for the
             // foreign exit node (geo-DNS/CDN, geo-fenced or blocked edges), which
             // then fail when dialled directly from Russia.
-            cfg["dns"]["rules"] = json!([
-                {"rule_set":"geosite-category-ru","action":"route","server":"local"},
-                {"domain_suffix":["ru","xn--p1ai","su"],"action":"route","server":"local"}
-            ]);
+            direct_dns(&mut dns, json!({"rule_set":"geosite-category-ru"}));
+            direct_dns(&mut dns, json!({"domain_suffix":["ru","xn--p1ai","su"]}));
         }
         rules.push(json!({"rule_set":["geoip-ru","geosite-category-ru"],"action":"route","outbound":"direct"}));
         rules.push(
@@ -534,17 +591,16 @@ pub fn build(
         );
     }
     if opts.personal {
-        // Exact hosts only: adding one service does not bypass its siblings.
+        // Exact hosts only: apart from www and Gmail's own hosts, adding one
+        // service does not bypass its siblings.
+        let hosts = routed_hosts(&opts.direct_hosts);
         if opts.mode.tun() {
-            if cfg["dns"]["rules"].is_null() {
-                cfg["dns"]["rules"] = json!([]);
-            }
-            cfg["dns"]["rules"]
-                .as_array_mut()
-                .unwrap()
-                .push(json!({"domain":opts.direct_hosts,"action":"route","server":"local"}));
+            direct_dns(&mut dns, json!({"domain":hosts}));
         }
-        rules.push(json!({"domain":opts.direct_hosts,"action":"route","outbound":"direct"}));
+        rules.push(json!({"domain":hosts,"action":"route","outbound":"direct"}));
+    }
+    if !dns.is_empty() {
+        cfg["dns"]["rules"] = json!(dns);
     }
     cfg["route"]["rules"] = json!(rules);
     if opts.dns_cache {
@@ -630,16 +686,38 @@ mod tests {
         s.personal = true;
         let c = make(&s);
         let last = c["route"]["rules"].as_array().unwrap().last().unwrap();
-        assert_eq!(last["domain"], json!(s.direct_hosts));
+        assert_eq!(last["domain"], json!(routed_hosts(&s.direct_hosts)));
         assert_eq!(last["outbound"], "direct");
         assert!(c["route"]["rule_set"].is_null());
         assert_eq!(c["dns"]["rules"][0]["domain"], last["domain"]);
-        assert_eq!(c["dns"]["rules"][0]["server"], "local");
+        assert_eq!(c["dns"]["rules"][0]["action"], "predefined");
+        assert_eq!(c["dns"]["rules"][0]["query_type"], json!(["AAAA", "HTTPS"]));
+        assert_eq!(c["dns"]["rules"][1]["domain"], last["domain"]);
+        assert_eq!(c["dns"]["rules"][1]["server"], "local");
         s.ru = true;
-        assert_eq!(make(&s)["dns"]["rules"].as_array().unwrap().len(), 3);
+        assert_eq!(make(&s)["dns"]["rules"].as_array().unwrap().len(), 6);
         s.mode = Mode::Manual;
         s.ru = false;
         assert!(make(&s)["dns"]["rules"].is_null());
+    }
+    #[test]
+    fn gmail_and_www_are_routed_together() {
+        let routed = |host: &str| routed_hosts(&[host.to_owned()]);
+        for entry in GMAIL_ENTRY {
+            let hosts = routed(entry);
+            assert!(GMAIL.iter().all(|h| hosts.iter().any(|v| v == h)));
+            assert!(!hosts.iter().any(|v| v == "www.google.com"));
+        }
+        assert_eq!(routed("example.org"), ["example.org", "www.example.org"]);
+        assert_eq!(
+            routed("www.example.org"),
+            ["example.org", "www.example.org"]
+        );
+        assert_eq!(routed("www.ru"), ["www.ru"]);
+        assert_eq!(
+            routed("docs.google.com"),
+            ["docs.google.com", "www.docs.google.com"]
+        );
     }
     #[test]
     fn russian_sites_resolve_locally() {
@@ -658,8 +736,11 @@ mod tests {
         .unwrap();
         let d = &c["dns"]["rules"];
         assert_eq!(d[0]["rule_set"], "geosite-category-ru");
-        assert_eq!(d[0]["server"], "local");
+        assert_eq!(d[0]["action"], "predefined");
+        assert_eq!(d[1]["rule_set"], "geosite-category-ru");
         assert_eq!(d[1]["server"], "local");
+        assert_eq!(d[2]["action"], "predefined");
+        assert_eq!(d[3]["server"], "local");
         assert_eq!(c["dns"]["final"], "remote");
         let off = build(
             &json!({"type":"socks"}),
