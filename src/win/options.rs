@@ -436,11 +436,13 @@ fn edit(h: HWND, settings: &mut Settings, apps: bool, open_tab: usize) -> bool {
         false
     }
 }
-fn switches(s: &mut Settings) -> [(i32, &mut bool); 19] {
+fn switches(s: &mut Settings) -> [(i32, &mut bool); 21] {
     [
         (211, &mut s.monitor),
         (213, &mut s.widget),
         (214, &mut s.auto),
+        (234, &mut s.failover),
+        (233, &mut s.guard),
         (215, &mut s.traffic),
         (216, &mut s.lan),
         (217, &mut s.ru),
@@ -692,7 +694,7 @@ impl Ui {
             shortcut(self.0, false);
         }
         if reconnect {
-            self.stop(s)
+            self.pause(s)
         }
         let reschedule = draft.interval != s.opts.interval;
         let ping_changed = s.opts.ping != draft.ping;
@@ -709,7 +711,11 @@ impl Ui {
                 r.ping_at = None;
             }
         }
+        let guard_changed = s.opts.guard != draft.guard;
         s.opts = draft;
+        if !s.opts.guard {
+            s.recovery.lock = None;
+        }
         if ping_changed {
             self.show_list(s);
             self.set(
@@ -724,10 +730,19 @@ impl Ui {
         self.mode(s, s.opts.mode);
         self.plan_update(s, false);
         if reconnect {
-            self.connect(s, false);
+            self.connect_again(s);
             return;
         }
         if live {
+            if guard_changed {
+                let result = self.arm(s);
+                self.message(match result {
+                    Err(e) => e,
+                    Ok(()) if s.recovery.lock.is_some() => "Блокировка интернета включена.",
+                    Ok(()) if s.opts.guard => "Блокировка сработает только в режиме TUN.",
+                    Ok(()) => "Блокировка интернета выключена.",
+                });
+            }
             if reschedule && s.checks.is_none() {
                 self.schedule(s, false)
             }

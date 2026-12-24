@@ -212,7 +212,7 @@ impl Ui {
             };
         // Do not call connect(): it may choose new reserves, retry a different
         // route, or write a new selection to Source. Keep the saved choice intact.
-        self.stop(s);
+        self.pause(s);
         let keep = if automatic {
             &[][..]
         } else {
@@ -220,7 +220,7 @@ impl Ui {
         };
         let result = start(s, next, active, keep).and_then(|_| options::save_sites(&old, next));
         if result.is_err() {
-            self.stop(s);
+            self.pause(s);
             if start(
                 s,
                 &old,
@@ -230,6 +230,9 @@ impl Ui {
             .is_err()
             {
                 self.refresh(s);
+                if s.recovery.lock.is_some() {
+                    return Err("Прежние настройки сохранены. Восстановить соединение не удалось. Интернет заблокирован до подключения или нажатия «Отключить».");
+                }
                 return Err("Прежние настройки сохранены. Восстановить соединение не удалось, VPN отключён.");
             }
             if automatic {

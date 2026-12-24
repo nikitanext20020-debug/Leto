@@ -142,7 +142,7 @@ pub(super) fn cleanup() {
 fn goal(status: Status, current: f32) -> f32 {
     match status {
         Status::Online | Status::Limited | Status::Unverified => 1.,
-        Status::Offline | Status::Failed => 0.,
+        Status::Offline | Status::Failed | Status::Retrying | Status::Blocked => 0.,
         Status::Checking => current,
     }
 }

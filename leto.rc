@@ -2,8 +2,8 @@
 #include <windows.h>
 1 RT_MANIFEST "leto.manifest"
 1 VERSIONINFO
- FILEVERSION 0,9,4,0
- PRODUCTVERSION 0,9,4,0
+ FILEVERSION 0,9,5,0
+ PRODUCTVERSION 0,9,5,0
  FILEOS VOS_NT_WINDOWS32
  FILETYPE VFT_APP
 BEGIN
@@ -12,11 +12,11 @@ BEGIN
   BLOCK "041904B0"
   BEGIN
    VALUE "FileDescription", "Лето · VPN-клиент"
-   VALUE "FileVersion", "0.9.4.0"
+   VALUE "FileVersion", "0.9.5.0"
    VALUE "InternalName", "Leto"
    VALUE "OriginalFilename", "Leto.exe"
    VALUE "ProductName", "Лето"
-   VALUE "ProductVersion", "0.9.4"
+   VALUE "ProductVersion", "0.9.5"
    VALUE "LegalCopyright", "GPL-3.0-or-later"
   END
  END
@@ -115,8 +115,9 @@ BEGIN
  PUSHBUTTON "Приложения…",230,0,0,10,10
  AUTOCHECKBOX "Проверять соединение",211,0,0,10,10
  CONTROL "",212,"Edit",ES_NUMBER | ES_CENTER | ES_AUTOHSCROLL | WS_TABSTOP,0,0,10,10
- AUTOCHECKBOX "Мини-окно при сворачивании",213,0,0,10,10
  AUTOCHECKBOX "Автовыбор сервера",214,0,0,10,10
+ AUTOCHECKBOX "Резервный сервер при сбое",234,0,0,10,10
+ AUTOCHECKBOX "Мини-окно при сворачивании",213,0,0,10,10
  AUTOCHECKBOX "Скорость передачи данных",215,0,0,10,10
  AUTOCHECKBOX "Локальная сеть напрямую",216,0,0,10,10
  AUTOCHECKBOX "Российские сайты и IP напрямую",217,0,0,10,10
@@ -132,6 +133,7 @@ BEGIN
  AUTOCHECKBOX "MTU 9000",227,0,0,10,10
  AUTOCHECKBOX "TCP Fast Open",228,0,0,10,10
  AUTOCHECKBOX "Мультиплексирование",229,0,0,10,10
+ AUTOCHECKBOX "Блокировать интернет без VPN",233,0,0,10,10
  AUTORADIOBUTTON "GET",251,0,0,10,10,WS_GROUP | WS_TABSTOP
  AUTORADIOBUTTON "HEAD",252,0,0,10,10
  AUTORADIOBUTTON "TCP",253,0,0,10,10

@@ -1,4 +1,4 @@
-# Лето 0.9.4
+# Лето 0.9.5
 Windows x64, Rust stable 1.100.1 x86_64-pc-windows-gnu, w64devkit 2.12.1 в PATH.
 Из каталога Leto09 в PowerShell:
 
@@ -29,7 +29,7 @@ LETO_SHOTS — необязательный путь к существующем
 
 Сборка установщика в NSIS с поддержкой Target amd64-unicode (из w64devkit):
 
-    makensis /WX /INPUTCHARSET UTF8 "/DSRC=C:\Temp\stage" "/DOUT=C:\Temp\Leto-0.9.4-Setup.exe" installer\leto.nsi
+    makensis /WX /INPUTCHARSET UTF8 "/DSRC=C:\Temp\stage" "/DOUT=C:\Temp\Leto-0.9.5-Setup.exe" installer\leto.nsi
 
 В stage должны находиться все файлы дистрибутива, включая SHA256SUMS.txt.
 Установщик: /S /ISOLATED /D=C:\Temp\stage-install — тестовая отдельная папка, без ярлыков и записи в реестр;
@@ -63,7 +63,7 @@ compare дополнительно делает прямые замеры до �
 только проверенное временное ядро на loopback без установки TUN или прокси.
 Не используйте сетевые режимы без согласия на такую диагностику.
 
-### Быстрые исключения 0.9.4
+### Быстрые исключения 0.9.5
 
 Для релизной папки нужны оригинальные sing-box-1.14.9-windows-amd64.zip
 и Xray-windows-64.zip из релизов, указанных в README.txt. Из первого архива

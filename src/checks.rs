@@ -396,7 +396,7 @@ fn probe(
         return Outcome::Tls;
     };
     let mut secure = StreamOwned::new(conn, tcp);
-    let req=format!("GET {} HTTP/1.1\r\nHost: {}\r\nUser-Agent: Leto/0.9.4\r\nAccept: */*\r\nConnection: close\r\n\r\n",site.path,site.host);
+    let req=format!("GET {} HTTP/1.1\r\nHost: {}\r\nUser-Agent: Leto/0.9.5\r\nAccept: */*\r\nConnection: close\r\n\r\n",site.path,site.host);
     if let Err(e) = secure
         .write_all(req.as_bytes())
         .and_then(|_| secure.flush())

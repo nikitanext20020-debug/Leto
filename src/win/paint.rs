@@ -188,6 +188,8 @@ pub(super) fn phase(status: Status) -> (&'static str, u32) {
         Status::Limited => ("Медленно", GOLD),
         Status::Failed => ("Нет связи", 0xff9f8b),
         Status::Unverified => ("Без проверки", SUBTLE),
+        Status::Retrying => ("Повтор…", GOLD),
+        Status::Blocked => ("Блокировка", 0xff9f8b),
     }
 }
 pub fn status(ui: Ui, active: Status) {

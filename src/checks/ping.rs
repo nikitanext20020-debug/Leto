@@ -329,7 +329,7 @@ fn request(
     keep: bool,
     start: Instant,
 ) -> Result<(Outcome, Framing), Outcome> {
-    let req=format!("{} {} HTTP/1.1\r\nHost: {}\r\nUser-Agent: Leto/0.9.4\r\nAccept: */*\r\nAccept-Encoding: identity\r\nConnection: {}\r\n\r\n",
+    let req=format!("{} {} HTTP/1.1\r\nHost: {}\r\nUser-Agent: Leto/0.9.5\r\nAccept: */*\r\nAccept-Encoding: identity\r\nConnection: {}\r\n\r\n",
         target.method.label(),target.path,target.host,if keep {"keep-alive"}else{"close"});
     let stream = conn.get_mut();
     stream
