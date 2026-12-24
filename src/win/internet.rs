@@ -762,8 +762,12 @@ impl Ui {
             self.refresh(s)
         }
         self.tray_refresh(s);
-        if login && error.is_none() && timing.is_some() {
-            self.minimize(s);
+        if login && error.is_none() && timing.is_some() && self.minimize(s) {
+            self.notify(
+                s,
+                "Лето · VPN подключён",
+                "Окно свёрнуто в трей: значок рядом с часами.",
+            );
         }
         if choose && error.is_none() {
             self.pick_best(s)
